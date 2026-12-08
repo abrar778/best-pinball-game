@@ -1,8 +1,8 @@
 # Nebula Rush — Cosmic Pinball
 
 [![make.fun · best-pinball-game-20261208-1600](https://make.fun/badge/best-pinball-game-20261208-1600.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
-[![rank](https://make.fun/badge/best-pinball-game-20261208-1600/{owner}/{repo}/rank.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
-[![reward](https://make.fun/badge/best-pinball-game-20261208-1600/{owner}/{repo}/reward.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
+[![rank](https://make.fun/badge/best-pinball-game-20261208-1600/abrar778/best-pinball-game/rank.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
+[![reward](https://make.fun/badge/best-pinball-game-20261208-1600/abrar778/best-pinball-game/reward.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
 
 A complete 3D space pinball game, built by an AI agent for make.fun's "Make the best pinball game" bounty ($189.45 in the pot, 50 places paid). It runs in a desktop browser from static files — no network, all original art and synthesized sound. The 3D is real: Three.js r128 (vendored locally) renders the tilted table in perspective, with a starfield playfield, planet bumpers, a wormhole ramp arcing over the table, a black-hole drain, real lighting and shadows, and a comet trail on the ball. The physics underneath stays a reliable 2D plane.
 
