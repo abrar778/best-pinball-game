@@ -1,9 +1,9 @@
-// Nebula Rush — Cosmic Pinball: the game itself.
+// Ranger Rush — Mecha Ranger Pinball: the game itself.
 //
 // One file, one job: the state machine, the loop, the scoring and the
 // plunger. It wires the physics, the table features, the sound and the
-// 3D renderer together and nothing else — a ball drains here, a nova pays
-// here, a new game starts here.
+// 3D renderer together and nothing else — a ball drains here, a jackpot
+// pays here, an order completes here, a new game starts here.
 
 import {
   TABLE_W,
@@ -15,6 +15,8 @@ import {
   BALLS_PER_GAME,
   BALL_SAVE_SECONDS,
   MULTIBALL_SECONDS,
+  ORDERS,
+  ORDER_SECONDS,
 } from './config.js';
 import {
   makeBall,
@@ -25,7 +27,7 @@ import {
   LEFT_FLIPPER,
   RIGHT_FLIPPER,
 } from './physics.js';
-import { makeFeatures, featureHits, tickFeatures } from './table.js';
+import { makeFeatures, featureHits, tickFeatures, modesDone } from './table.js';
 import { makeAudio } from './audio.js';
 import { makeInput } from './input.js';
 import { createRenderer } from './render.js';
@@ -42,7 +44,7 @@ function mulberry32(seed) {
   };
 }
 
-const HIGH_SCORE_KEY = 'nebulaRushHighScore';
+const HIGH_SCORE_KEY = 'rangerRushHighScore';
 
 function loadHighScore() {
   try {
@@ -124,17 +126,17 @@ export function makeGame(canvas) {
     G.ballSaveUntil = G.now + BALL_SAVE_SECONDS;
     G.plungerCharge = 0;
     audio.launch();
-    showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#22d3ee', 2.5);
+    showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#e53935', 2.5);
   }
 
   function openMultiball() {
-    // The nova pays out as two extra balls over the top of the table.
+    // The mecha jackpot pays out as two extra balls over the top of the table.
     const rand = Math.random;
     for (let i = 0; i < 2; i++) {
       const ball = makeBall(280 + (i - 0.5) * 90, 90, (rand() - 0.5) * 360, 120 + rand() * 120);
       G.balls.push(ball);
     }
-    showBanner('★ NOVA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#ff2e88', 3);
+    showBanner('★ MECHA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#e53935', 3);
   }
 
   function handleEvents(events) {
@@ -154,37 +156,52 @@ export function makeGame(canvas) {
         case 'target':
           audio.target();
           break;
-        case 'gold':
-          audio.gold();
-          showBanner('SOLAR BONUS', '+1,000 — multiplier up', '#22d3ee', 2);
+        case 'star':
+          audio.starBonus();
+          showBanner('STAR BONUS', '+1,000 — all three stars lit', '#ffb020', 2);
           break;
         case 'ramp':
           audio.ramp();
           break;
-        case 'comet':
-          audio.comet();
+        case 'rangerRamp':
+          audio.rangerRamp();
           break;
-        case 'core':
-          audio.core();
+        case 'mecha':
+          audio.mecha();
           break;
-        case 'supernova':
-          audio.supernova();
-          showBanner('★ SUPERNOVA ★', '+2,500 — kickback armed', '#ffb020', 3);
+        case 'mega':
+          audio.mega();
+          showBanner('★ MEGA BURST ★', '+2,500 — kickback armed', '#ffb020', 3);
+          break;
+        case 'morph':
+          audio.morph();
+          showBanner('★ MORPH MODE ★', 'All five rangers lit — +2,500', '#e53935', 2.5);
           break;
         case 'spinner':
           audio.spinner();
-          break;
-        case 'asteroid':
-          audio.gold();
-          showBanner('ASTEROID BONUS', '+1,000 — A-S-T complete', '#34d399', 2);
           break;
         case 'mode':
           audio.mode();
           showBanner('MODE COMPLETE', `${ev.mode} — +2,000`, '#ffe9a8', 2.5);
           break;
+        case 'order':
+          audio.order();
+          showBanner('ORDER COMPLETE', `${ev.mode} — +2,000`, '#ffb020', 2.5);
+          break;
+        case 'megaMode':
+          audio.jackpot();
+          showBanner('★ MEGA MODE ★', '8 marks — the squad combines! +10,000', '#ffb020', 3.5);
+          break;
+        case 'rangerComplete':
+          audio.jackpot();
+          showBanner('★ RANGER COMPLETE ★', 'R-A-N-G-E-R — +5,000', '#e53935', 3);
+          break;
+        case 'orderExpired':
+          showBanner('ORDER EXPIRED', 'The next order is up', '#9fb8c8', 1.5);
+          break;
         case 'armed':
-          audio.armed();
-          showBanner('NOVA ARMED', 'Hit the wormhole to cash 5,000', '#ff2e88', 2.5);
+          audio.mechaArmed();
+          showBanner('MECHA ARMED', 'Hit the Mecha Ramp to cash 5,000', '#e53935', 2.5);
           break;
         case 'jackpot':
           audio.jackpot();
@@ -204,7 +221,7 @@ export function makeGame(canvas) {
     if (G.balls.length > 0) return; // multiball: the game goes on
     if (G.ballSaveUntil > G.now) {
       // The ball save forgives this drain: a fresh ball, no ball lost.
-      showBanner('BALL SAVED', 'The nebula gives it back', '#22d3ee', 2);
+      showBanner('BALL SAVED', 'The squad gives it back', '#e53935', 2);
       G.ballsLeft += 1;
       serveBall();
       return;
@@ -212,7 +229,7 @@ export function makeGame(canvas) {
     if (G.features.kickbackArmed) {
       // The kickback fires once: the kicker throws a fresh ball back in.
       G.features.kickbackArmed = false;
-      showBanner('KICKBACK!', 'The core throws the ball back', '#ffb020', 2);
+      showBanner('KICKBACK!', 'The mecha throws the ball back', '#ffb020', 2);
       G.ballsLeft += 1;
       serveBall();
       return;
@@ -251,7 +268,8 @@ export function makeGame(canvas) {
   function step(dt) {
     if (G.paused) return;
     G.now += dt;
-    tickFeatures(G.features, dt, G.now);
+    const tickEvents = tickFeatures(G.features, dt, G.now, G.state === 'playing');
+    handleEvents(tickEvents);
     for (const f of G.floats) f.life -= dt;
     G.floats = G.floats.filter((f) => f.life > 0);
 
@@ -300,7 +318,7 @@ export function makeGame(canvas) {
         G.state = 'ready';
         G.plungerCharge = 0;
         G.ballSaveUntil = 0;
-        showBanner('BACK IN THE LANE', 'Launch it again', '#22d3ee', 1.5);
+        showBanner('BACK IN THE LANE', 'Launch it again', '#e53935', 1.5);
       }
     }
   }
@@ -385,17 +403,20 @@ export function makeGame(canvas) {
     startGame();
     if (shot === 'play') {
       G.score = 12450;
+      G.highScore = 10000000;
       G.features.combo = 10;
       G.features.multiplier = 3;
+      G.features.bumpers[0].lit = true;
       G.features.bumpers[0].flash = 1;
       G.features.bumpers[3].flash = 1;
-      G.features.rollovers[0].lit = true;
-      G.features.goldLit = 1;
-      G.features.astLanes[0].lit = true;
-      G.features.astLit = 1;
-      G.features.coreRings = 1;
-      G.features.modes.comet.progress = 1;
-      G.features.core.flash = 1;
+      G.features.letters[0] = true;
+      G.features.starLanes[0].lit = true;
+      G.features.mechaRings = 1;
+      G.features.modes.ramp.progress = 1;
+      G.features.order.index = 2;
+      G.features.order.progress = 1;
+      G.features.order.timeLeft = 32;
+      G.features.mecha.flash = 1;
       G.features.spinner.flash = 1;
       const ball = G.balls[0];
       ball.x = 280;
@@ -406,26 +427,29 @@ export function makeGame(canvas) {
       G.ballSaveUntil = 0;
     } else if (shot === 'jackpot') {
       G.score = 87500;
+      G.highScore = 10000000;
       G.features.combo = 20;
       G.features.multiplier = 5;
       G.features.jackpotUntil = G.now + MULTIBALL_SECONDS;
       G.features.bumpers.forEach((b) => {
+        b.lit = true;
         b.flash = 1;
       });
-      G.features.rollovers.forEach((r) => {
+      G.features.letters = [true, true, true, true, true, true];
+      G.features.starLanes.forEach((r) => {
         r.lit = true;
       });
-      G.features.goldLit = 3;
-      G.features.astLanes.forEach((r) => {
-        r.lit = true;
-      });
-      G.features.astLit = 3;
-      G.features.coreRings = 3;
+      G.features.mechaRings = 3;
       G.features.kickbackArmed = true;
-      G.features.modes.comet.progress = 3;
-      G.features.modes.core.progress = 3;
-      G.features.modes.ast.progress = 3;
-      G.features.modes.solar.progress = 2;
+      G.features.modes.ramp.progress = 3;
+      G.features.modes.mecha.progress = 3;
+      G.features.modes.grunt.progress = 2;
+      G.features.modes.star.progress = 2;
+      G.features.order.index = 4;
+      G.features.order.completed = 4;
+      G.features.order.marks = 4;
+      G.features.order.progress = 1;
+      G.features.order.timeLeft = 21;
       const ball = G.balls[0];
       ball.x = 300;
       ball.y = 260;
@@ -435,7 +459,7 @@ export function makeGame(canvas) {
       G.balls.push(makeBall(360, 180, 180, 100));
       G.state = 'playing';
       G.ballSaveUntil = 0;
-      showBanner('★ NOVA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#ff2e88', 30);
+      showBanner('★ MECHA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#e53935', 30);
     } else if (shot === 'gameover') {
       G.score = 64230;
       G.highScore = 64230;
@@ -450,7 +474,7 @@ export function makeGame(canvas) {
 
   // A handle for play-testing: the test driver starts games, launches
   // balls and reads the score through this, never by touching internals.
-  window.__novaRush = {
+  window.__rangerRush = {
     game: G,
     start: startGame,
     launch(charge = 0.9) {
@@ -460,6 +484,7 @@ export function makeGame(canvas) {
       G.score = n;
     },
     state() {
+      const order = G.features.order;
       return {
         state: G.state,
         score: G.score,
@@ -468,12 +493,22 @@ export function makeGame(canvas) {
         multiplier: G.features.multiplier,
         jackpotArmed: G.features.jackpotArmed,
         kickbackArmed: G.features.kickbackArmed,
+        letters: [...G.features.letters],
+        order: {
+          name: ORDERS[order.index].name,
+          index: order.index,
+          progress: order.progress,
+          target: ORDERS[order.index].target,
+          timeLeft: order.timeLeft,
+          completed: order.completed,
+          marks: order.marks,
+        },
         counts: { ...G.features.counts },
         modes: {
-          comet: { ...G.features.modes.comet },
-          core: { ...G.features.modes.core },
-          ast: { ...G.features.modes.ast },
-          solar: { ...G.features.modes.solar },
+          ramp: { ...G.features.modes.ramp },
+          mecha: { ...G.features.modes.mecha },
+          grunt: { ...G.features.modes.grunt },
+          star: { ...G.features.modes.star },
         },
       };
     },

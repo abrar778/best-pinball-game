@@ -3,65 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nebula Rush — Cosmic Pinball</title>
+<title>Ranger Rush — Mecha Ranger Pinball</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="stage">
-  <div id="panel-left" class="panel">
-    <div class="brand">★ NEBULA RUSH ★</div>
-    <div class="subtitle">C O S M I C &nbsp; P I N B A L L</div>
-    <div class="label">SCORE</div>
-    <div id="hud-score" class="score">0000000</div>
-    <div class="label">HIGH SCORE</div>
-    <div id="hud-high" class="high">0000000</div>
-    <div id="hud-mult" class="mult">MULTIPLIER ×1</div>
-    <div id="hud-ballnum" class="ballnum">BALL 1 / 3</div>
-    <div id="hud-dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span></div>
-    <div class="label">SOLAR LANES</div>
-    <div id="hud-lanes"><span class="lane">S</span><span class="lane">O</span><span class="lane">L</span></div>
-    <div class="hint">Light S-O-L for +1,000</div>
-    <div class="label">NOVA</div>
-    <div id="hud-nova"><span id="hud-nova-text">5,000</span></div>
-    <div class="hint">Drop I-O-N, then the wormhole</div>
-    <div class="hint">Wormhole pays 500 · Nova 5,000</div>
-  </div>
-  <div id="table-wrap">
-    <canvas id="game"></canvas>
-    <div id="banner" style="display:none"><div id="banner-title"></div><div id="banner-sub"></div></div>
-    <div id="floats"></div>
-  </div>
-  <div id="panel-right" class="panel">
-    <div class="brand small">HOW TO PLAY</div>
-    <div class="keys">
-      <div><span class="key">← / Z</span><span>Left flipper</span></div>
-      <div><span class="key">→ / /</span><span>Right flipper</span></div>
-      <div><span class="key">Mouse</span><span>Click a table half</span></div>
-      <div><span class="key">SPACE</span><span>Hold to charge, release to launch</span></div>
-      <div><span class="key">P</span><span>Pause</span></div>
-      <div><span class="key">M</span><span>Mute</span></div>
-      <div><span class="key">ENTER</span><span>Start / restart</span></div>
+  <div id="stage-main">
+    <div id="panel-left" class="panel">
+      <div class="brand">★ RANGER RUSH ★</div>
+      <div class="subtitle">M E C H A &nbsp; R A N G E R &nbsp; P I N B A L L</div>
+      <div id="hud-ballnum" class="ballnum">BALL 1 / 3</div>
+      <div id="hud-dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span></div>
+      <div class="label">SCORE</div>
+      <div id="hud-score" class="score">0000000</div>
+      <div class="label">TO BEAT</div>
+      <div id="hud-high" class="high">0000000</div>
+      <div id="hud-mult" class="mult">MULTIPLIER ×1</div>
+      <div id="hud-combo" class="combo">COMBO —</div>
+      <div class="label">JACKPOT</div>
+      <div id="hud-jackpot" class="jackpot">+5,000</div>
+      <div class="label">RANGER CARD</div>
+      <div id="hud-card">
+        <div class="card-row"><span class="card-num">1.</span><span>RANGER RAMP lights 1 of 5 RANGERS</span></div>
+        <div class="card-row"><span class="card-num">2.</span><span>Light all 5 RANGERS for MORPH MODE</span></div>
+        <div class="card-row"><span class="card-num">3.</span><span>Drop 3 GRUNTS to arm the MECHA</span></div>
+        <div class="card-row"><span class="card-num">4.</span><span>MECHA RAMP pays the JACKPOT 5,000</span></div>
+        <div class="card-row"><span class="card-num">5.</span><span>Finish ORDERS — each pays 2,000</span></div>
+        <div class="card-row"><span class="card-num">6.</span><span>8 MARKS fires MEGA MODE 10,000</span></div>
+      </div>
+      <div id="hud-kickback"><span>KICKBACK —</span></div>
     </div>
-    <div class="advice">Keep the ball alive.</div>
-    <div class="hint">Bumpers 100 · Slings 50</div>
-    <div class="hint">Lanes 150 · Targets 250</div>
-    <div class="hint">Combos raise the multiplier up to ×5.</div>
-    <div id="hud-multiball" style="display:none"><div class="multiball">★ MULTIBALL ★</div><div class="hint">Bumpers pay double!</div></div>
-    <div id="hud-ballsave" style="display:none"><div class="ballsave">BALL SAVE</div></div>
+    <div id="table-wrap">
+      <canvas id="game"></canvas>
+      <div id="banner" style="display:none"><div id="banner-title"></div><div id="banner-sub"></div></div>
+      <div id="floats"></div>
+    </div>
+    <div id="panel-right" class="panel">
+      <div class="label">RANGER ORDER</div>
+      <div id="hud-order">
+        <div id="hud-order-name">MORPH UP</div>
+        <div id="hud-order-objective">Light 2 rangers</div>
+        <div id="hud-order-progress">0/2 · 45s</div>
+      </div>
+      <div class="label">RANGER</div>
+      <div id="hud-letters"><span class="letter">R</span><span class="letter">A</span><span class="letter">N</span><span class="letter">G</span><span class="letter">E</span><span class="letter">R</span></div>
+      <div class="hint">Light R-A-N-G-E-R for +5,000</div>
+      <div class="label">MECHA MARK</div>
+      <div id="hud-marks"><span class="mark"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span></div>
+      <div id="hud-marks-text" class="hint">0/8 — finish orders to climb</div>
+      <div class="label">TABLE STATUS</div>
+      <div id="hud-status">
+        <div id="hud-status-save" class="status">BALL SAVE —</div>
+        <div id="hud-status-kick" class="status">KICKBACK —</div>
+        <div id="hud-status-multi" class="status">MULTIBALL —</div>
+        <div id="hud-status-orders" class="status">ORDERS — 0/12</div>
+      </div>
+      <div id="hud-multiball" style="display:none"><div class="multiball">★ MULTIBALL ★</div><div class="hint">Bumpers pay double!</div></div>
+      <div id="hud-ballsave" style="display:none"><div class="ballsave">BALL SAVE</div></div>
+      <div class="label">HOW TO PLAY</div>
+      <div class="keys">
+        <div><span class="key">← / Z</span><span>Left flipper</span></div>
+        <div><span class="key">→ / /</span><span>Right flipper</span></div>
+        <div><span class="key">Mouse</span><span>Click a table half</span></div>
+        <div><span class="key">SPACE</span><span>Hold to charge, release to launch</span></div>
+        <div><span class="key">P</span><span>Pause</span></div>
+        <div><span class="key">M</span><span>Mute</span></div>
+        <div><span class="key">ENTER</span><span>Start / restart</span></div>
+      </div>
+      <div class="hint">Bumpers 100 · Slings 50 · Mecha 150</div>
+      <div class="hint">Star lanes 150 · Grunts 250 · Spinner 100</div>
+      <div class="hint">Ramps 500 · Mega burst 2,500 · Orders 2,000</div>
+      <div class="hint">Combos raise the multiplier up to ×5.</div>
+    </div>
   </div>
+  <div id="bottombar"><span id="hud-bottom">RANGER RUSH · 3 BALLS · JACKPOT +5,000 · ORDER 1/12</span></div>
   <div id="overlay-title" class="overlay">
     <div class="stars">✦ &nbsp; ✦ &nbsp; ✦ &nbsp; ✦ &nbsp; ✦</div>
-    <div class="title-big">★ NEBULA RUSH ★</div>
-    <div class="title-sub">COSMIC PINBALL</div>
-    <p>Three balls. One galaxy. Hit the wormhole when the<br>nova is armed and the stars pay 5,000.</p>
-    <p class="dim">Bumpers 100 · Lanes 150 · Targets 250 · Wormhole 500</p>
+    <div class="title-big">★ RANGER RUSH ★</div>
+    <div class="title-sub">MECHA RANGER PINBALL</div>
+    <p>Five rangers. One robot. Light the squad, call the mecha,<br>and cash the jackpot before the villains drain the ball.</p>
+    <p class="dim">Bumpers 100 · Mecha 150 · Spinner 100 · Ramps 500</p>
+    <p class="dim">Twelve orders to finish, eight marks to climb — MEGA MODE pays 10,000.</p>
     <div class="press">PRESS ENTER OR CLICK TO START</div>
     <p class="dim">← / Z left flipper · → / / right flipper · SPACE launch</p>
     <div id="title-high" class="high-line"></div>
   </div>
   <div id="overlay-gameover" class="overlay" style="display:none">
     <div class="gameover-big">GAME OVER</div>
-    <p>The black hole keeps its stars — this time.</p>
+    <p>The villains win this round — the squad will be back.</p>
     <div id="go-score" class="go-score"></div>
     <div id="go-note" class="go-note"></div>
     <div class="press">PRESS ENTER TO PLAY AGAIN</div>

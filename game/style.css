@@ -1,8 +1,10 @@
-/* Nebula Rush — Cosmic Pinball: page chrome.
+/* Ranger Rush — Mecha Ranger Pinball: page chrome.
    The 3D table is a WebGL canvas between two DOM score panels; the
    overlays (title, game over, pause, banner) are DOM too, so the score
    text stays crisp. The stage is a fixed 1280x720, scaled by script to
-   fit the window, so screenshots are always the same frame. */
+   fit the window, so screenshots are always the same frame: a 684px main
+   row (panels + table) over a 36px bottom status bar, Lantern Harbour's
+   model. */
 
 /* Motion tokens (Emil Kowalski rules): strong custom easings, never the
    built-in ones; exact properties in every transition, never `all`;
@@ -19,7 +21,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #04010d;
+  background: #070312;
 }
 
 #stage {
@@ -31,111 +33,94 @@ body {
   transform: translate(-50%, -50%);
   transform-origin: center center;
   display: flex;
-  background: #04010d;
+  flex-direction: column;
+  background: #070312;
   font-family: 'Trebuchet MS', Verdana, sans-serif;
-  color: #e8e4f8;
+  color: #f2ecff;
   user-select: none;
   -webkit-user-select: none;
 }
 
+#stage-main {
+  display: flex;
+  height: 684px;
+  flex: none;
+}
+
 .panel {
   width: 300px;
-  height: 720px;
+  height: 684px;
   box-sizing: border-box;
-  padding: 20px 20px;
-  background: #0a0618;
-  border: 2px solid #3b2a6b;
+  padding: 14px 18px;
+  background: #0d0716;
+  border: 2px solid #5b1a1a;
   text-align: center;
   flex: none;
 }
 
-/* The left panel is the densest — score, lanes, nova, modes, kickback —
-   and measured 78px over the 720px frame, cutting the modes list off in
-   screenshots. Scoped tightening so the right panel keeps its spacing. */
-#panel-left { padding: 12px 16px; }
-#panel-left .subtitle { margin: 6px 0 8px; }
-#panel-left .label { margin-top: 7px; }
-#panel-left .score { font-size: 30px; margin-top: 2px; }
-#panel-left .high { font-size: 22px; margin-top: 2px; }
-#panel-left .mult { margin-top: 8px; }
-#panel-left .combo { margin-top: 4px; }
-#panel-left .ballnum { margin-top: 6px; }
-#panel-left #hud-dots { margin-top: 5px; }
-#panel-left #hud-lanes,
-#panel-left #hud-astlanes { margin-top: 5px; }
-#panel-left .hint { margin-top: 5px; }
-#panel-left #hud-nova { width: 48px; height: 48px; line-height: 48px; margin-top: 5px; }
-#panel-left .lane { width: 28px; height: 28px; line-height: 28px; }
-#panel-left #hud-modes { margin-top: 5px; }
-#panel-left .mode-row { margin: 3px 0; }
-#panel-left #hud-kickback { margin-top: 6px; }
-
 .brand {
-  color: #22d3ee;
+  color: #ff5252;
   font-size: 21px;
   font-weight: bold;
-  text-shadow: 0 0 14px rgba(34, 211, 238, 0.7);
+  text-shadow: 0 0 14px rgba(229, 57, 53, 0.7);
   letter-spacing: 1px;
   white-space: nowrap;
 }
 
-.brand.small {
-  font-size: 21px;
-}
-
 .subtitle {
-  color: #c9b8ff;
-  font-size: 14px;
-  letter-spacing: 2px;
-  margin: 10px 0 14px;
+  color: #ffd54f;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin: 6px 0 8px;
+  white-space: nowrap;
 }
 
 .label {
-  color: #9fb8c8;
-  font-size: 14px;
+  color: #b8a8c8;
+  font-size: 13px;
   letter-spacing: 2px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .score {
-  color: #22d3ee;
-  font-size: 34px;
+  color: #ffb020;
+  font-size: 32px;
   font-weight: bold;
-  text-shadow: 0 0 14px rgba(34, 211, 238, 0.6);
-  margin-top: 4px;
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
+  margin-top: 2px;
 }
 
 .high {
-  color: #e8e4d8;
-  font-size: 25px;
+  color: #f2ecff;
+  font-size: 23px;
   font-weight: bold;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .mult {
-  color: #22d3ee;
-  font-size: 21px;
+  color: #ff5252;
+  font-size: 20px;
   font-weight: bold;
-  margin-top: 12px;
-  text-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+  margin-top: 8px;
+  text-shadow: 0 0 12px rgba(229, 57, 53, 0.5);
 }
 
 .combo {
   color: #ffe9a8;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: bold;
-  margin-top: 6px;
+  margin-top: 4px;
   letter-spacing: 1px;
 }
 
 .ballnum {
-  font-size: 17px;
-  margin-top: 10px;
+  font-size: 16px;
+  margin-top: 6px;
   letter-spacing: 1px;
 }
 
 #hud-dots {
-  margin-top: 8px;
+  margin-top: 5px;
 }
 
 .dot {
@@ -145,118 +130,57 @@ body {
   border-radius: 50%;
   margin: 0 7px;
   background: #241a3d;
-  border: 1px solid #3b2a6b;
+  border: 1px solid #5b1a1a;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .dot.on {
-  background: radial-gradient(circle at 35% 30%, #ffffff, #c8c8d8 55%, #5a5a6a);
-  border-color: #22d3ee;
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.6);
+  background: radial-gradient(circle at 35% 30%, #ffffff, #ffd54f 55%, #b8860b);
+  border-color: #ffb020;
+  box-shadow: 0 0 8px rgba(255, 176, 32, 0.6);
 }
 
-#hud-lanes {
-  margin-top: 8px;
-}
-
-#hud-astlanes {
-  margin-top: 8px;
-}
-
-.lane {
-  display: inline-block;
-  width: 30px;
-  height: 30px;
-  line-height: 30px;
-  border-radius: 50%;
-  margin: 0 5px;
-  background: #241a3d;
-  border: 2px solid #3b2a6b;
-  color: #8a7fd0;
-  font-size: 16px;
+.jackpot {
+  color: #ff5252;
+  font-size: 24px;
   font-weight: bold;
-  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
-}
-
-.lane.lit {
-  background: #22d3ee;
-  border-color: #a5f3fc;
-  color: #08222b;
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.9);
-}
-
-.lane.ast {
-  color: #6fae8e;
-}
-
-.lane.ast.lit {
-  background: #34d399;
-  border-color: #d8f7e8;
-  color: #06281a;
-  box-shadow: 0 0 16px rgba(52, 211, 153, 0.9);
+  margin-top: 2px;
+  text-shadow: 0 0 14px rgba(229, 57, 53, 0.6);
 }
 
 .hint {
-  color: #9fb8c8;
+  color: #b8a8c8;
   font-size: 13px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
-#hud-nova {
-  width: 56px;
-  height: 56px;
-  line-height: 56px;
-  border-radius: 50%;
-  margin: 8px auto 0;
-  background: #241a3d;
-  border: 3px solid #3b2a6b;
-  color: #22d3ee;
-  font-size: 15px;
-  font-weight: bold;
-  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
-}
-
-#hud-nova.armed {
-  background: #ff2e88;
-  border-color: #ffd3e8;
-  color: #fff;
-  box-shadow: 0 0 24px rgba(255, 46, 136, 0.9);
-  /* Heartbeat on transform only (composite-only): the old pulse animated
-     box-shadow every frame, which repaints. The glow stays static. */
-  animation: novaPulse 0.9s var(--ease-in-out) infinite alternate;
-}
-
-#hud-modes {
-  margin-top: 8px;
+/* Ranger Card: the six rules of the table, Harbourmaster's-card style. */
+#hud-card {
+  margin-top: 6px;
   text-align: left;
-  padding: 0 18px;
+  padding: 8px 10px;
+  background: rgba(255, 176, 32, 0.07);
+  border: 1px solid #5b3a1a;
+  border-radius: 8px;
 }
 
-.mode-row {
+.card-row {
   display: flex;
-  justify-content: space-between;
+  gap: 6px;
   font-size: 13px;
-  letter-spacing: 1px;
-  color: #9fb8c8;
+  line-height: 1.35;
+  color: #e8dcf8;
   margin: 5px 0;
-  transition: color 200ms var(--ease-out);
 }
 
-.mode-row .pips {
-  color: #22d3ee;
-  letter-spacing: 2px;
-}
-
-.mode-row.done {
-  color: #ffe9a8;
-}
-
-.mode-row.done .pips {
+.card-num {
   color: #ffb020;
+  font-weight: bold;
+  flex: none;
 }
 
 #hud-kickback {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 14px;
   font-weight: bold;
   letter-spacing: 1px;
@@ -268,8 +192,87 @@ body {
   text-shadow: 0 0 12px rgba(255, 176, 32, 0.8);
 }
 
+/* The live order: name, objective, progress and the ticking timer. */
+#hud-order {
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: rgba(229, 57, 53, 0.1);
+  border: 2px solid #e53935;
+  border-radius: 8px;
+}
+
+#hud-order-name {
+  color: #ff5252;
+  font-size: 19px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+#hud-order-objective {
+  color: #f2ecff;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+#hud-order-progress {
+  color: #ffb020;
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 4px;
+}
+
+/* The six RANGER letters, one chip each. Lit chips take their ranger's
+   colour; the last R (the jackpot's) lights red-gold. */
+#hud-letters {
+  margin-top: 6px;
+}
+
+.letter {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  border-radius: 6px;
+  margin: 0 3px;
+  background: #241a3d;
+  border: 2px solid #5b1a1a;
+  color: #8a7fa0;
+  font-size: 16px;
+  font-weight: bold;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.letter.lit-r { background: #e53935; border-color: #ffcdd2; color: #fff; box-shadow: 0 0 14px rgba(229, 57, 53, 0.9); }
+.letter.lit-a { background: #1e88e5; border-color: #bbdefb; color: #fff; box-shadow: 0 0 14px rgba(30, 136, 229, 0.9); }
+.letter.lit-n { background: #fdd835; border-color: #fff9c4; color: #4e342e; box-shadow: 0 0 14px rgba(253, 216, 53, 0.9); }
+.letter.lit-g { background: #ec407a; border-color: #f8bbd0; color: #fff; box-shadow: 0 0 14px rgba(236, 64, 122, 0.9); }
+.letter.lit-e { background: #eceff1; border-color: #90a4ae; color: #263238; box-shadow: 0 0 14px rgba(236, 239, 241, 0.9); }
+.letter.lit-r2 { background: #ffb020; border-color: #ffe082; color: #4e342e; box-shadow: 0 0 14px rgba(255, 176, 32, 0.9); }
+
+/* Mecha Mark ladder: eight rungs, filled gold as orders complete. */
+#hud-marks {
+  margin-top: 6px;
+}
+
+.mark {
+  display: inline-block;
+  width: 18px;
+  height: 22px;
+  margin: 0 3px;
+  background: #241a3d;
+  border: 1px solid #5b1a1a;
+  border-radius: 3px;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.mark.on {
+  background: #ffb020;
+  border-color: #ffe082;
+  box-shadow: 0 0 10px rgba(255, 176, 32, 0.8);
+}
+
 #hud-status {
-  margin-top: 10px;
+  margin-top: 8px;
   text-align: left;
   padding: 0 6px;
 }
@@ -277,68 +280,74 @@ body {
 .status {
   font-size: 14px;
   letter-spacing: 1px;
-  color: #9fb8c8;
-  margin: 7px 0;
-}
-
-@keyframes novaPulse {
-  from { transform: scale(1); }
-  to { transform: scale(1.07); }
+  color: #b8a8c8;
+  margin: 6px 0;
 }
 
 .keys {
   text-align: left;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 .keys div {
-  margin: 9px 0;
-  font-size: 15px;
+  margin: 6px 0;
+  font-size: 14px;
 }
 
 .key {
   display: inline-block;
   width: 92px;
-  color: #22d3ee;
+  color: #ffb020;
   font-weight: bold;
-}
-
-.advice {
-  color: #c9b8ff;
-  font-size: 15px;
-  margin-top: 18px;
 }
 
 .multiball {
-  color: #ff2e88;
-  font-size: 21px;
+  color: #ff5252;
+  font-size: 20px;
   font-weight: bold;
-  margin-top: 16px;
-  text-shadow: 0 0 12px rgba(255, 46, 136, 0.7);
+  margin-top: 12px;
+  text-shadow: 0 0 12px rgba(229, 57, 53, 0.7);
 }
 
 .ballsave {
-  color: #22d3ee;
-  font-size: 19px;
+  color: #ffb020;
+  font-size: 18px;
   font-weight: bold;
-  margin-top: 16px;
-  text-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+  margin-top: 12px;
+  text-shadow: 0 0 12px rgba(255, 176, 32, 0.7);
 }
 
 #table-wrap {
   position: relative;
   width: 680px;
-  height: 720px;
+  height: 684px;
   flex: none;
-  background: #04010d;
+  background: #070312;
 }
 
 canvas#game {
   display: block;
   width: 680px;
-  height: 720px;
+  height: 684px;
   touch-action: none;
   cursor: pointer;
+}
+
+/* Bottom status bar: the live line under the table — multiball, balls,
+   jackpot and the order count, Lantern Harbour's strip. */
+#bottombar {
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0716;
+  border-top: 2px solid #5b1a1a;
+  color: #ffd54f;
+  font-size: 16px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  text-shadow: 0 0 10px rgba(255, 176, 32, 0.5);
 }
 
 #floats {
@@ -354,7 +363,7 @@ canvas#game {
   top: 0;
   font-size: 19px;
   font-weight: bold;
-  text-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+  text-shadow: 0 0 10px rgba(255, 176, 32, 0.8);
   transform: translate(-100px, -100px);
   white-space: nowrap;
 }
@@ -367,8 +376,8 @@ canvas#game {
   width: 520px;
   box-sizing: border-box;
   padding: 20px 16px;
-  background: rgba(8, 3, 20, 0.78);
-  border: 3px solid #22d3ee;
+  background: rgba(10, 3, 18, 0.82);
+  border: 3px solid #e53935;
   border-radius: 16px;
   text-align: center;
   pointer-events: none;
@@ -377,12 +386,12 @@ canvas#game {
 #banner-title {
   font-size: 33px;
   font-weight: bold;
-  text-shadow: 0 0 16px rgba(34, 211, 238, 0.8);
+  text-shadow: 0 0 16px rgba(229, 57, 53, 0.8);
 }
 
 #banner-sub {
   font-size: 15px;
-  color: #e8e4d8;
+  color: #f2ecff;
   margin-top: 8px;
 }
 
@@ -396,7 +405,7 @@ canvas#game {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 1, 13, 0.82);
+  background: rgba(7, 3, 18, 0.84);
   text-align: center;
   z-index: 5;
   cursor: pointer;
@@ -440,7 +449,7 @@ canvas#game {
 }
 
 .overlay .dim {
-  color: #c9b8ff;
+  color: #ffd54f;
   font-size: 16px;
 }
 
@@ -452,19 +461,19 @@ canvas#game {
 }
 
 .title-big {
-  color: #22d3ee;
+  color: #ff5252;
   font-size: 56px;
   font-weight: bold;
-  text-shadow: 0 0 24px rgba(34, 211, 238, 0.8);
+  text-shadow: 0 0 24px rgba(229, 57, 53, 0.8);
 }
 
 .title-sub {
-  color: #ff2e88;
+  color: #ffb020;
   font-size: 29px;
   font-weight: bold;
   letter-spacing: 6px;
   margin-top: 8px;
-  text-shadow: 0 0 18px rgba(255, 46, 136, 0.7);
+  text-shadow: 0 0 18px rgba(255, 176, 32, 0.7);
 }
 
 .press {
@@ -490,38 +499,38 @@ canvas#game {
 }
 
 .high-line {
-  color: #22d3ee;
+  color: #ffb020;
   font-size: 16px;
   margin-top: 14px;
 }
 
 .gameover-big {
-  color: #ff2e88;
+  color: #ff5252;
   font-size: 52px;
   font-weight: bold;
-  text-shadow: 0 0 24px rgba(255, 46, 136, 0.8);
+  text-shadow: 0 0 24px rgba(229, 57, 53, 0.8);
 }
 
 .go-score {
-  color: #22d3ee;
+  color: #ffb020;
   font-size: 29px;
   font-weight: bold;
   margin-top: 14px;
-  text-shadow: 0 0 14px rgba(34, 211, 238, 0.6);
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
 }
 
 .go-note {
-  color: #22d3ee;
+  color: #ffb020;
   font-size: 22px;
   font-weight: bold;
   margin-top: 12px;
 }
 
 .paused-big {
-  color: #22d3ee;
+  color: #ffb020;
   font-size: 44px;
   font-weight: bold;
-  text-shadow: 0 0 20px rgba(34, 211, 238, 0.8);
+  text-shadow: 0 0 20px rgba(255, 176, 32, 0.8);
 }
 
 /* Reduced motion: drop the movement, keep opacity/color state changes
@@ -531,8 +540,7 @@ canvas#game {
 @media (prefers-reduced-motion: reduce) {
   #overlay-title > *,
   #overlay-gameover,
-  .press,
-  #hud-nova.armed {
+  .press {
     animation: none !important;
   }
 }

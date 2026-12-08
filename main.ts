@@ -1,13 +1,14 @@
-// Nebula Rush — Cosmic Pinball, the make.fun entry for
+// Ranger Rush — Mecha Ranger Pinball, the make.fun entry for
 // "Make the best pinball game" (competition best-pinball-game-20261208-1600).
 //
-// A 3D space pinball table — five planet bumpers, a Nebula Core orrery
-// with orbiting moons, a wormhole ramp and a comet loop, a spinner, S-O-L
-// and A-S-T rollover lanes, I-O-N drop targets, a black-hole drain, four
-// modes and a kickback — played in a desktop browser from static files,
+// A 3D mecha-ranger pinball table — five ranger bumpers, a combining
+// Mecha robot centerpiece with orbiting drones, a Mecha Ramp and a
+// Ranger Ramp, a spinner, star lanes, grunt targets, a villain-pit
+// drain, four modes, a live order system with a 45s timer, a Mecha Mark
+// ladder and a kickback — played in a desktop browser from static files,
 // no network, all original art and synthesized sound. The 3D is real:
 // Three.js r128, vendored as game/vendor/three.min.js, renders the tilted
-// table in perspective with lighting, shadows and a comet trail, while
+// table in perspective with lighting, shadows and a gold trail, while
 // the physics stays a reliable 2D plane underneath. Motion follows Emil
 // Kowalski's rules: ease-out entrances from scale(0.95) never scale(0),
 // springy bumper swells, a choreographed jackpot fanfare, press states,
@@ -47,7 +48,7 @@ import {
 const entryRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-const GAME_NAME = 'Nebula Rush';
+const GAME_NAME = 'Ranger Rush';
 const COMPETITION = 'best-pinball-game-20261208-1600';
 
 // ---------------------------------------------------------------------------

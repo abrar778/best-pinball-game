@@ -1,4 +1,4 @@
-// Nebula Rush — Cosmic Pinball: physics.
+// Ranger Rush — Mecha Ranger Pinball: physics.
 //
 // One file, one job: the ball, the walls, the flippers and every collision
 // between them. Nothing here draws or scores; it only moves circles and

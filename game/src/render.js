@@ -1,10 +1,10 @@
-// Nebula Rush — Cosmic Pinball: 3D rendering with Three.js (vendored).
+// Ranger Rush — Mecha Ranger Pinball: 3D rendering with Three.js (vendored).
 //
 // One file, one job: everything the player sees, in real 3D. The table is
-// a tilted playfield in perspective — a starfield playfield under neon
-// rails, planet bumpers, satellite slings, a wormhole ramp arcing over the
-// table and a black hole for the drain — lit by a key light with real
-// shadows, with a comet trail on the ball. The physics stays 2D (the same
+// a tilted playfield in perspective — a city at dusk under neon rails, five
+// ranger bumpers, a combining mecha robot at the middle, two ramps arcing
+// over the table and a villain pit for the drain — lit by a key light with
+// real shadows, with a trail on the ball. The physics stays 2D (the same
 // table coordinates the physics uses); this file only maps those numbers
 // onto the 3D scene and paints the DOM score panels beside it.
 //
@@ -12,7 +12,7 @@
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, RAMP, COMET_RAMP, CORE, SPINNER, BUMPERS, AST_LANES, FLIPPER_RADIUS } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, RANGER_BUMPERS, STAR_LANES, ORDERS, FLIPPER_RADIUS } from './config.js';
 import { flipperSegment } from './physics.js';
 
 const THREE = window.THREE;
@@ -22,27 +22,29 @@ const THREE = window.THREE;
 const WX = (x) => x - TABLE_W / 2;
 const WZ = (y) => y - TABLE_H / 2;
 
-const NEON_CYAN = 0x22d3ee;
-const NEON_PINK = 0xff2e88;
-const NEON_VIOLET = 0x8b5cf6;
-const STAR_WHITE = 0xf2f0ff;
+const RANGER_RED = 0xe53935;
+const RANGER_BLUE = 0x1e88e5;
+const RANGER_YELLOW = 0xfdd835;
+const RANGER_PINK = 0xec407a;
+const RANGER_BLACK = 0x37474f;
+const GOLD = 0xffb020;
 
-// Reduced motion: ambient 3D motion (orbiting moons, drifting rocks,
+// Reduced motion: ambient 3D motion (orbiting drones, drifting debris,
 // breathing portals) freezes; hit feedback and gameplay keep moving.
 const REDUCED =
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Springy hit swell (Emil: bounce 0.1-0.3, playful feedback only).
 // Semi-implicit Euler, stiffness 220, damping ~0.54 -> one small overshoot
-// then settle. Each bumper and the core sun owns one spring.
+// then settle. Each bumper and the mecha own one spring.
 function springStep(s, target, dt) {
   s.v += (target - s.x) * 220 * dt;
   s.v *= Math.exp(-16 * dt);
   s.x += s.v * dt;
   return s.x;
 }
-const bumperSprings = BUMPERS.map(() => ({ x: 0, v: 0 }));
-const coreSpring = { x: 0, v: 0 };
+const bumperSprings = RANGER_BUMPERS.map(() => ({ x: 0, v: 0 }));
+const mechaSpring = { x: 0, v: 0 };
 
 // Ease-out for flash-driven glow: fast pop, slow settle.
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
@@ -79,9 +81,10 @@ function makeLabel(text, { size = 44, color = '#ffffff', glow = null, font = 'bo
   return sprite;
 }
 
-// The playfield art: a deep-space nebula with stars, drawn once on a
-// canvas and used as the table's top texture. Original art, generated at
-// run time, no image files.
+// The playfield art: a city at dusk, drawn once on a canvas and used as
+// the table's top texture. Original art, generated at run time, no image
+// files. The sky holds stars and a big moon; the bottom is a skyline of
+// dark towers with lit windows, so the table reads as the rangers' city.
 function makePlayfieldTexture() {
   const w = 512;
   const h = 640;
@@ -90,18 +93,53 @@ function makePlayfieldTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#0a0620');
-  base.addColorStop(0.5, '#120a33');
-  base.addColorStop(1, '#0a0620');
+  base.addColorStop(0, '#0b0b26');
+  base.addColorStop(0.45, '#160b33');
+  base.addColorStop(1, '#0a0618');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
-  // Nebula clouds: soft radial blobs in violet, pink and cyan.
+  // Stars in the upper sky.
+  let seed = 2468135;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 260; i++) {
+    const x = rand() * w;
+    const y = rand() * h * 0.5;
+    const r = rand() * 1.5 + 0.4;
+    const a = 0.3 + rand() * 0.65;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.fill();
+  }
+  // The moon: a pale disc with a soft halo, upper right.
+  const moonX = 400;
+  const moonY = 84;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 60);
+  moonGlow.addColorStop(0, 'rgba(255, 244, 214, 0.85)');
+  moonGlow.addColorStop(0.35, 'rgba(255, 244, 214, 0.25)');
+  moonGlow.addColorStop(1, 'rgba(255, 244, 214, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 60, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff4d6';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(moonX - 8, moonY - 5, 5, 0, Math.PI * 2);
+  ctx.arc(moonX + 9, moonY + 7, 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(210, 190, 150, 0.7)';
+  ctx.fill();
+  // Dusk clouds: soft radial blobs in red, gold and violet.
   const clouds = [
-    [140, 130, 190, 'rgba(139, 92, 246, 0.20)'],
-    [380, 220, 160, 'rgba(255, 46, 136, 0.13)'],
-    [250, 420, 210, 'rgba(34, 211, 238, 0.12)'],
-    [90, 520, 150, 'rgba(139, 92, 246, 0.16)'],
-    [420, 540, 140, 'rgba(255, 46, 136, 0.10)'],
+    [120, 180, 170, 'rgba(229, 57, 53, 0.14)'],
+    [380, 260, 150, 'rgba(255, 176, 32, 0.10)'],
+    [240, 380, 190, 'rgba(139, 92, 246, 0.13)'],
+    [90, 480, 140, 'rgba(229, 57, 53, 0.10)'],
   ];
   for (const [cx, cy, r, color] of clouds) {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -110,85 +148,46 @@ function makePlayfieldTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   }
-  // Stars: hundreds of dots, a few bright ones with a cross flare.
-  let seed = 1234567;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * w;
-    const y = rand() * h;
-    const r = rand() * 1.6 + 0.4;
-    const a = 0.35 + rand() * 0.65;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255,255,255,${a})`;
-    ctx.fill();
-  }
-  for (let i = 0; i < 14; i++) {
-    const x = rand() * w;
-    const y = rand() * h;
-    const r = 2 + rand() * 1.6;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.3, 'rgba(180,220,255,0.5)');
-    g.addColorStop(1, 'rgba(180,220,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // A milky-way band: a diagonal wash of faint stars across the table,
-  // so the middle of the playfield never reads as empty black.
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate(-0.6);
-  for (let i = 0; i < 260; i++) {
-    const x = (rand() - 0.5) * w * 1.4;
-    const y = (rand() - 0.5) * 130;
-    const r = rand() * 1.3 + 0.3;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(220, 225, 255, ${0.25 + rand() * 0.5})`;
-    ctx.fill();
-  }
-  ctx.restore();
-  // Asteroid clusters painted on the playfield: dark rocky blobs with
-  // crater dots, in the corners the ball rolls through rarely.
-  const asteroids = [
-    [52, 470, 26],
-    [460, 470, 30],
-    [72, 620, 22],
-    [452, 600, 24],
-    [255, 590, 20],
-  ];
-  for (const [ax, ay, ar] of asteroids) {
-    const g = ctx.createRadialGradient(ax - ar * 0.3, ay - ar * 0.3, ar * 0.1, ax, ay, ar);
-    g.addColorStop(0, 'rgba(120, 110, 130, 0.55)');
-    g.addColorStop(1, 'rgba(60, 52, 72, 0.25)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 4; i++) {
-      const cx = ax + (rand() - 0.5) * ar * 1.2;
-      const cy = ay + (rand() - 0.5) * ar * 1.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 2 + rand() * 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(30, 26, 40, 0.5)';
-      ctx.fill();
+  // The skyline along the bottom: dark towers with lit windows.
+  let tx = 0;
+  while (tx < w) {
+    const tw = 34 + rand() * 46;
+    const th = 60 + rand() * 110;
+    const top = h - th;
+    ctx.fillStyle = '#05030f';
+    ctx.fillRect(tx, top, tw, th);
+    ctx.fillStyle = 'rgba(255, 213, 79, 0.85)';
+    for (let wy = top + 10; wy < h - 8; wy += 16) {
+      for (let wx = tx + 6; wx < tx + tw - 8; wx += 14) {
+        if (rand() < 0.42) ctx.fillRect(wx, wy, 5, 7);
+      }
     }
+    // A red beacon on the taller towers.
+    if (th > 130) {
+      ctx.fillStyle = '#ff5252';
+      ctx.fillRect(tx + tw / 2 - 2, top - 6, 4, 6);
+    }
+    tx += tw + 4;
   }
-  // A faint orbit ring painted around the Nebula Core's home, so the
-  // centerpiece reads as an orrery even before the moons pass over it.
+  // A faint street grid in the middle, so the playfield never reads as
+  // empty dark: thin gold lines the ball rolls over.
+  ctx.strokeStyle = 'rgba(255, 176, 32, 0.10)';
+  ctx.lineWidth = 1.5;
+  for (let gy = 300; gy < 560; gy += 52) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+  }
+  // A faint gold ring painted around the Mecha's home, so the centerpiece
+  // reads as a launch pad even before the robot lights up.
   ctx.beginPath();
-  ctx.strokeStyle = 'rgba(255, 176, 32, 0.20)';
+  ctx.strokeStyle = 'rgba(255, 176, 32, 0.22)';
   ctx.lineWidth = 2;
   ctx.ellipse((280 * w) / 560, (330 * h) / 700, 58, 58, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+  ctx.strokeStyle = 'rgba(229, 57, 53, 0.16)';
   ctx.ellipse((280 * w) / 560, (330 * h) / 700, 76, 76, 0, 0, Math.PI * 2);
   ctx.stroke();
   const texture = new THREE.CanvasTexture(canvas);
@@ -196,7 +195,7 @@ function makePlayfieldTexture() {
   return texture;
 }
 
-// A soft round glow, used for the nebula backdrop behind the table.
+// A soft round glow, used for the dusk backdrop behind the table.
 function makeGlowTexture() {
   const s = 256;
   const canvas = document.createElement('canvas');
@@ -204,8 +203,8 @@ function makeGlowTexture() {
   canvas.height = s;
   const ctx = canvas.getContext('2d');
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, 'rgba(139, 92, 246, 0.55)');
-  g.addColorStop(0.45, 'rgba(255, 46, 136, 0.18)');
+  g.addColorStop(0, 'rgba(229, 57, 53, 0.45)');
+  g.addColorStop(0.45, 'rgba(255, 176, 32, 0.16)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, s, s);
@@ -215,18 +214,18 @@ function makeGlowTexture() {
 // ------------------------------------------------------------------ renderer
 
 export function createRenderer(canvas) {
-  if (!THREE) throw new Error('Nebula Rush: THREE failed to load from vendor/three.min.js');
+  if (!THREE) throw new Error('Ranger Rush: THREE failed to load from vendor/three.min.js');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(680, 720, false);
+  renderer.setSize(680, 684, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x04010d);
+  scene.background = new THREE.Color(0x070312);
 
-  const camera = new THREE.PerspectiveCamera(40, 680 / 720, 1, 6000);
+  const camera = new THREE.PerspectiveCamera(40, 680 / 684, 1, 6000);
   camera.position.set(0, 520, 700);
   camera.lookAt(0, 0, 20);
 
@@ -243,12 +242,12 @@ export function createRenderer(canvas) {
   key.shadow.camera.far = 2600;
   key.shadow.bias = -0.0006;
   scene.add(key);
-  const cyanLight = new THREE.PointLight(NEON_CYAN, 0.7, 1100);
-  cyanLight.position.set(-220, 200, -260);
-  scene.add(cyanLight);
-  const pinkLight = new THREE.PointLight(NEON_PINK, 0.55, 1100);
-  pinkLight.position.set(220, 200, 280);
-  scene.add(pinkLight);
+  const redLight = new THREE.PointLight(RANGER_RED, 0.7, 1100);
+  redLight.position.set(-220, 200, -260);
+  scene.add(redLight);
+  const goldLight = new THREE.PointLight(GOLD, 0.55, 1100);
+  goldLight.position.set(220, 200, 280);
+  scene.add(goldLight);
   // A soft fill light from the camera's side: with no environment map a
   // bare metal ball would reflect only darkness, so this keeps the chrome
   // ball bright from the player's viewpoint.
@@ -257,8 +256,8 @@ export function createRenderer(canvas) {
   scene.add(fillLight);
 
   // ---------------------------------------------------------- backdrop
-  // A starfield of points, two distant planets and a nebula glow behind
-  // the table: the room the machine floats in.
+  // A starfield of points, two distant towers and a dusk glow behind the
+  // table: the city the machine defends.
   const starCount = 900;
   const starPos = new Float32Array(starCount * 3);
   const starCol = new Float32Array(starCount * 3);
@@ -271,7 +270,7 @@ export function createRenderer(canvas) {
     [1, 1, 1],
     [0.65, 0.85, 1],
     [1, 0.75, 0.85],
-    [0.8, 0.7, 1],
+    [1, 0.85, 0.6],
   ];
   for (let i = 0; i < starCount; i++) {
     starPos[i * 3] = (srand() - 0.5) * 3200;
@@ -293,34 +292,41 @@ export function createRenderer(canvas) {
     ),
   );
 
-  const nebula = new THREE.Sprite(
+  const dusk = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  nebula.scale.set(1900, 1200, 1);
-  nebula.position.set(0, 260, -1400);
-  scene.add(nebula);
+  dusk.scale.set(1900, 1200, 1);
+  dusk.position.set(0, 260, -1400);
+  scene.add(dusk);
 
-  function distantPlanet(x, y, z, r, color, ringed) {
+  // Distant towers: dark slabs with lit windows and a red beacon.
+  function distantTower(x, y, z, wdt, hgt, dep) {
     const group = new THREE.Group();
-    const planet = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 28, 20),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, emissive: color, emissiveIntensity: 0.12 }),
+    const tower = new THREE.Mesh(
+      new THREE.BoxGeometry(wdt, hgt, dep),
+      new THREE.MeshStandardMaterial({ color: 0x0a0618, roughness: 0.9, metalness: 0.1, emissive: 0x0a0618, emissiveIntensity: 0.3 }),
     );
-    group.add(planet);
-    if (ringed) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(r * 1.7, r * 0.07, 8, 48),
-        new THREE.MeshStandardMaterial({ color: 0xd8c9a0, roughness: 0.7, metalness: 0.2, emissive: 0x8a7a4a, emissiveIntensity: 0.25 }),
+    group.add(tower);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(6, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff5252 }),
+    );
+    beacon.position.y = hgt / 2 + 8;
+    group.add(beacon);
+    for (let i = 0; i < 14; i++) {
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(10, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffd54f }),
       );
-      ring.rotation.x = Math.PI / 2.4;
-      group.add(ring);
+      win.position.set((Math.random() - 0.5) * (wdt - 20), (Math.random() - 0.5) * (hgt - 40), dep / 2 + 1);
+      group.add(win);
     }
     group.position.set(x, y, z);
     scene.add(group);
     return group;
   }
-  distantPlanet(-760, 420, -1100, 95, 0xd97b2e, true);
-  distantPlanet(720, 560, -1300, 70, 0x3e8f8f, false);
+  distantTower(-780, 300, -1100, 130, 620, 130);
+  distantTower(760, 340, -1300, 110, 700, 110);
 
   // ---------------------------------------------------------- the table
   const table = new THREE.Group();
@@ -329,13 +335,13 @@ export function createRenderer(canvas) {
   // The cabinet: a dark slab under the playfield.
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(TABLE_W + 16, 26, TABLE_H + 16),
-    new THREE.MeshStandardMaterial({ color: 0x0d0a24, metalness: 0.4, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x120a1e, metalness: 0.4, roughness: 0.55 }),
   );
   base.position.y = -13;
   base.receiveShadow = true;
   table.add(base);
 
-  // The playfield itself, with the generated nebula art.
+  // The playfield itself, with the generated city art.
   const field = new THREE.Mesh(
     new THREE.PlaneGeometry(TABLE_W, TABLE_H),
     new THREE.MeshStandardMaterial({ map: makePlayfieldTexture(), roughness: 0.55, metalness: 0.15 }),
@@ -348,17 +354,17 @@ export function createRenderer(canvas) {
   // Neon rails: one box per physics wall segment, so what you see is
   // exactly what the ball bounces off.
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0x160b33,
+    color: 0x1a0b12,
     roughness: 0.4,
     metalness: 0.5,
-    emissive: 0x7c3aed,
+    emissive: 0x7f1d1d,
     emissiveIntensity: 0.4,
   });
   const railTopMat = new THREE.MeshStandardMaterial({
-    color: 0x22d3ee,
+    color: 0xffb020,
     roughness: 0.3,
     metalness: 0.2,
-    emissive: NEON_CYAN,
+    emissive: GOLD,
     emissiveIntensity: 0.7,
   });
   function addWall(x1, y1, x2, y2, h = 18, w = 6, mat = railMat) {
@@ -376,47 +382,48 @@ export function createRenderer(canvas) {
     return mesh;
   }
   for (const wall of WALLS) addWall(wall.x1, wall.y1, wall.x2, wall.y2);
-  // A bright cyan strip along the top of the side rails.
+  // A bright gold strip along the top of the side rails.
   addWall(8, 140, 8, 600, 3, 7, railTopMat).position.y = 19.5;
   addWall(552, 140, 552, 688, 3, 7, railTopMat).position.y = 19.5;
 
-  // The drain is a black hole: a dark disc with a glowing purple ring
+  // The drain is the villain pit: a dark disc with a glowing red ring
   // and three orbiting sparks, waiting under the flippers.
-  const holeGroup = new THREE.Group();
-  holeGroup.position.set(WX(280), 1.5, WZ(692));
-  const holeDisc = new THREE.Mesh(
+  const pitGroup = new THREE.Group();
+  pitGroup.position.set(WX(280), 1.5, WZ(692));
+  const pitDisc = new THREE.Mesh(
     new THREE.CircleGeometry(46, 40),
     new THREE.MeshBasicMaterial({ color: 0x000000 }),
   );
-  holeDisc.rotation.x = -Math.PI / 2;
-  holeGroup.add(holeDisc);
-  const holeRing = new THREE.Mesh(
+  pitDisc.rotation.x = -Math.PI / 2;
+  pitGroup.add(pitDisc);
+  const pitRing = new THREE.Mesh(
     new THREE.TorusGeometry(46, 3.5, 8, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a0a4a, emissive: 0xa855f7, emissiveIntensity: 1.1, roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0x2a0a0a, emissive: RANGER_RED, emissiveIntensity: 1.1, roughness: 0.4 }),
   );
-  holeRing.rotation.x = -Math.PI / 2;
-  holeRing.position.y = 1;
-  holeGroup.add(holeRing);
-  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xe9d5ff });
+  pitRing.rotation.x = -Math.PI / 2;
+  pitRing.position.y = 1;
+  pitGroup.add(pitRing);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xff8a80 });
   const sparks = [];
   for (let i = 0; i < 3; i++) {
     const spark = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 8), sparkMat);
     const a = (i / 3) * Math.PI * 2;
     spark.position.set(Math.cos(a) * 46, 2, Math.sin(a) * 46);
-    holeGroup.add(spark);
+    pitGroup.add(spark);
     sparks.push(spark);
   }
-  table.add(holeGroup);
+  table.add(pitGroup);
 
   // ---------------------------------------------------------- features
   const featureGroup = new THREE.Group();
   table.add(featureGroup);
 
-  // Planet bumpers: shaded spheres with a flat ring, one per world in
-  // the config — five now, filling the upper flanks.
+  // Ranger bumpers: shaded spheres with a flat ring and a dark visor, one
+  // per hero in the config — five now, filling the upper flanks. The
+  // letter above each reads its place in R-A-N-G-E.
   const bumperMeshes = [];
-  for (let i = 0; i < BUMPERS.length; i++) {
-    const def = BUMPERS[i];
+  for (let i = 0; i < RANGER_BUMPERS.length; i++) {
+    const def = RANGER_BUMPERS[i];
     const bumperColor = def.color;
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
@@ -425,7 +432,7 @@ export function createRenderer(canvas) {
       roughness: 0.3,
       metalness: 0.1,
       emissive: bumperColor,
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.25,
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(def.r, 26, 20), mat);
     sphere.position.y = def.r;
@@ -438,94 +445,108 @@ export function createRenderer(canvas) {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 4;
     group.add(ring);
-    // A small crater cap on top, so it reads as a planet, not a ball.
-    const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(def.r * 0.42, 14, 10),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.3, emissive: 0xffffff, emissiveIntensity: 0.35 }),
+    // The visor: a dark band across the sphere's face, so it reads as a
+    // helmet, not a ball.
+    const visor = new THREE.Mesh(
+      new THREE.BoxGeometry(def.r * 1.15, 7, 10),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2, metalness: 0.6, emissive: 0x111111, emissiveIntensity: 0.4 }),
     );
-    cap.position.y = def.r + def.r * 0.55;
-    cap.scale.y = 0.5;
-    group.add(cap);
-    const label = makeLabel('100', { size: 34, color: '#c9f6ff', glow: '#22d3ee' });
-    label.position.set(0, 8, 44);
+    visor.position.set(0, def.r * 0.62, def.r * 0.5);
+    visor.rotation.x = -0.5;
+    group.add(visor);
+    const label = makeLabel(def.letter, { size: 44, color: '#ffffff', glow: '#ffffff' });
+    label.position.set(0, 18, 0);
     group.add(label);
     featureGroup.add(group);
     bumperMeshes.push({ group, mat, ringMat: ring.material });
   }
 
-  // The Nebula Core: an orrery at the middle of the table. A glowing sun
-  // with two tilted orbit rings and three moons that circle it — the
-  // moons are visual, the sun itself is the bumper the ball hits.
-  const coreGroup = new THREE.Group();
-  coreGroup.position.set(WX(CORE.x), 0, WZ(CORE.y));
-  const coreMat = new THREE.MeshStandardMaterial({
+  // The Mecha: a combining robot at the middle of the table, built from
+  // boxes — legs, gold torso, red crest, mismatched shoulders, arms. The
+  // torso flashes and swells on a hit; two drones circle it.
+  const mechaGroup = new THREE.Group();
+  mechaGroup.position.set(WX(MECHA.x), 0, WZ(MECHA.y));
+  const mechaBody = new THREE.Group();
+  mechaGroup.add(mechaBody);
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.35, metalness: 0.6 });
+  const mechaGoldMat = new THREE.MeshStandardMaterial({
     color: 0xffb020,
     roughness: 0.35,
-    metalness: 0.1,
+    metalness: 0.3,
     emissive: 0xffb020,
-    emissiveIntensity: 0.7,
+    emissiveIntensity: 0.55,
   });
-  const coreSun = new THREE.Mesh(new THREE.SphereGeometry(CORE.r, 28, 20), coreMat);
-  coreSun.position.y = CORE.r;
-  coreSun.castShadow = true;
-  coreGroup.add(coreSun);
-  const coreHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(CORE.r * 1.35, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.14, depthWrite: false }),
+  const mechaRedMat = new THREE.MeshStandardMaterial({
+    color: 0xe53935,
+    roughness: 0.35,
+    metalness: 0.3,
+    emissive: 0xe53935,
+    emissiveIntensity: 0.55,
+  });
+  const mechaBlueMat = new THREE.MeshStandardMaterial({
+    color: 0x1e88e5,
+    roughness: 0.35,
+    metalness: 0.3,
+    emissive: 0x1e88e5,
+    emissiveIntensity: 0.55,
+  });
+  function mechaBox(wdt, hgt, dep, mat, x, y, z) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(wdt, hgt, dep), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mechaBody.add(mesh);
+    return mesh;
+  }
+  mechaBox(10, 18, 10, steelMat, -9, 9, 0); // legs
+  mechaBox(10, 18, 10, steelMat, 9, 9, 0);
+  mechaBox(34, 30, 16, mechaGoldMat, 0, 33, 0); // torso
+  mechaBox(10, 8, 2, mechaRedMat, 0, 36, 9); // chest light
+  mechaBox(18, 14, 14, steelMat, 0, 56, 0); // head
+  mechaBox(4, 8, 18, mechaRedMat, 0, 66, 0); // crest
+  mechaBox(14, 10, 14, mechaRedMat, -24, 46, 0); // shoulders
+  mechaBox(14, 10, 14, mechaBlueMat, 24, 46, 0);
+  mechaBox(8, 22, 8, steelMat, -26, 30, 0); // arms
+  mechaBox(8, 22, 8, steelMat, 26, 30, 0);
+  const mechaHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(MECHA.r * 1.35, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.12, depthWrite: false }),
   );
-  coreHalo.position.y = CORE.r;
-  coreGroup.add(coreHalo);
-  const orbitRings = [];
-  for (const [radius, tilt, color] of [
-    [52, 0.5, 0x22d3ee],
-    [74, -0.4, 0xff2e88],
-  ]) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, 2.2, 8, 64),
-      new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: color, emissiveIntensity: 0.7, roughness: 0.5 }),
-    );
-    ring.rotation.x = Math.PI / 2 + tilt;
-    ring.position.y = CORE.r;
-    coreGroup.add(ring);
-    orbitRings.push(ring);
-  }
-  const moonMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.4, metalness: 0.5, emissive: 0x8a90a8, emissiveIntensity: 0.4 });
-  const moons = [];
+  mechaHalo.position.y = MECHA.r;
+  mechaGroup.add(mechaHalo);
+  // Three core lamps: each mecha hit lights one; all three lit is the
+  // MEGA BURST. They sit on the launch pad so the progress reads at a look.
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x241a3d, emissive: 0xffb020, emissiveIntensity: 0.12, roughness: 0.4 });
+  const mechaLamps = [];
   for (let i = 0; i < 3; i++) {
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 9 : 7, 12, 10), moonMat);
-    moon.castShadow = true;
-    coreGroup.add(moon);
-    moons.push({ mesh: moon, radius: i === 0 ? 52 : 74, speed: 0.9 - i * 0.22, phase: (i / 3) * Math.PI * 2, tilt: i === 0 ? 0.5 : -0.4 });
-  }
-  // Three ring lamps: each core hit lights one; all three lit is the
-  // supernova. They sit on the orbit ring so the progress reads at a look.
-  const ringLampMat = new THREE.MeshStandardMaterial({ color: 0x241a3d, emissive: 0xffb020, emissiveIntensity: 0.12, roughness: 0.4 });
-  const ringLamps = [];
-  for (let i = 0; i < 3; i++) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), ringLampMat.clone());
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), lampMat.clone());
     const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
-    lamp.position.set(Math.cos(a) * 52, CORE.r, Math.sin(a) * 52);
-    coreGroup.add(lamp);
-    ringLamps.push(lamp);
+    lamp.position.set(Math.cos(a) * 52, MECHA.r, Math.sin(a) * 52);
+    mechaGroup.add(lamp);
+    mechaLamps.push(lamp);
   }
-  const coreLabel = makeLabel('CORE 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
-  coreLabel.position.set(0, 8, 62);
-  coreGroup.add(coreLabel);
-  featureGroup.add(coreGroup);
+  // Two drones circle the robot — visual only, the robot is the bumper.
+  const droneMat = new THREE.MeshStandardMaterial({ color: 0x9aa0b0, roughness: 0.4, metalness: 0.6, emissive: 0xe53935, emissiveIntensity: 0.5 });
+  const drones = [];
+  for (let i = 0; i < 2; i++) {
+    const drone = new THREE.Mesh(new THREE.SphereGeometry(7, 12, 10), droneMat);
+    drone.castShadow = true;
+    mechaGroup.add(drone);
+    drones.push({ mesh: drone, radius: 74, speed: 0.9 - i * 0.3, phase: i * Math.PI, tilt: -0.4 });
+  }
+  const mechaLabel = makeLabel('MECHA 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
+  mechaLabel.position.set(0, 8, 62);
+  mechaGroup.add(mechaLabel);
+  featureGroup.add(mechaGroup);
 
-  // Rollover lanes: glowing rings on the table that light up when hit.
+  // Star lanes: glowing gold rings on the table that light up when hit.
   const laneMeshes = [];
-  for (let i = 0; i < 3; i++) {
-    const def = [
-      { x: 140, y: 96, letter: 'S' },
-      { x: 280, y: 88, letter: 'O' },
-      { x: 420, y: 96, letter: 'L' },
-    ][i];
+  for (let i = 0; i < STAR_LANES.length; i++) {
+    const def = STAR_LANES[i];
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
       color: 0x1a1030,
-      emissive: NEON_CYAN,
+      emissive: GOLD,
       emissiveIntensity: 0.15,
       roughness: 0.5,
     });
@@ -533,35 +554,11 @@ export function createRenderer(canvas) {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 3;
     group.add(ring);
-    const label = makeLabel(def.letter, { size: 44, color: '#ffffff', glow: '#22d3ee' });
+    const label = makeLabel('★', { size: 44, color: '#ffffff', glow: '#ffb020' });
     label.position.y = 16;
     group.add(label);
     featureGroup.add(group);
     laneMeshes.push({ group, mat, label });
-  }
-
-  // Asteroid lanes: the same glowing rings as S-O-L, in emerald, lower
-  // down the table. Light A-S-T for the asteroid bonus.
-  const astLaneMeshes = [];
-  for (let i = 0; i < AST_LANES.length; i++) {
-    const def = AST_LANES[i];
-    const group = new THREE.Group();
-    group.position.set(WX(def.x), 0, WZ(def.y));
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x1a1030,
-      emissive: 0x34d399,
-      emissiveIntensity: 0.15,
-      roughness: 0.5,
-    });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(17, 3.5, 8, 32), mat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 3;
-    group.add(ring);
-    const label = makeLabel(def.letter, { size: 44, color: '#ffffff', glow: '#34d399' });
-    label.position.y = 16;
-    group.add(label);
-    featureGroup.add(group);
-    astLaneMeshes.push({ group, mat, label });
   }
 
   // The spinner: a bar on a post the ball spins through on its way down
@@ -570,54 +567,63 @@ export function createRenderer(canvas) {
   spinnerGroup.position.set(WX(SPINNER.x), 0, WZ(SPINNER.y));
   const spinnerPost = new THREE.Mesh(
     new THREE.CylinderGeometry(5, 7, 20, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.4, metalness: 0.5, emissive: 0x34d399, emissiveIntensity: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.4, metalness: 0.5, emissive: GOLD, emissiveIntensity: 0.4 }),
   );
   spinnerPost.position.y = 10;
   spinnerGroup.add(spinnerPost);
   const spinnerMat = new THREE.MeshStandardMaterial({
-    color: 0xd8f7e8,
+    color: 0xffe9a8,
     roughness: 0.25,
     metalness: 0.6,
-    emissive: 0x34d399,
+    emissive: GOLD,
     emissiveIntensity: 0.7,
   });
   const spinnerBar = new THREE.Mesh(new THREE.BoxGeometry(56, 7, 10), spinnerMat);
   spinnerBar.position.y = 22;
   spinnerBar.castShadow = true;
   spinnerGroup.add(spinnerBar);
-  const spinnerLabel = makeLabel('SPINNER', { size: 28, color: '#d8f7e8', glow: '#34d399' });
+  const spinnerLabel = makeLabel('SPINNER', { size: 28, color: '#ffe9a8', glow: '#ffb020' });
   spinnerLabel.position.set(0, 6, 44);
   spinnerGroup.add(spinnerLabel);
   featureGroup.add(spinnerGroup);
+
+  // Grunt targets: dark steel slabs with a red eye. They fall flat when
+  // hit, then rise again to arm the next jackpot.
   const targetMeshes = [];
   for (let i = 0; i < 3; i++) {
     const def = [
-      { x: 46, y: 300, letter: 'I' },
-      { x: 46, y: 350, letter: 'O' },
-      { x: 46, y: 400, letter: 'N' },
+      { x: 46, y: 300 },
+      { x: 46, y: 350 },
+      { x: 46, y: 400 },
     ][i];
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xc22b4a,
+      color: 0x37474f,
       roughness: 0.3,
-      metalness: 0.2,
-      emissive: NEON_PINK,
+      metalness: 0.5,
+      emissive: RANGER_RED,
       emissiveIntensity: 0.45,
     });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(26, 34, 8), mat);
     slab.position.y = 17;
     slab.castShadow = true;
     group.add(slab);
-    const label = makeLabel(def.letter, { size: 40, color: '#ffe9ec', glow: '#ff2e88' });
+    const eye = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 4, 2),
+      new THREE.MeshBasicMaterial({ color: 0xff5252 }),
+    );
+    eye.position.set(0, 22, 5);
+    group.add(eye);
+    const label = makeLabel('G', { size: 40, color: '#ffebee', glow: '#e53935' });
     label.position.y = 44;
     group.add(label);
     featureGroup.add(group);
     targetMeshes.push({ group, mat, label, angle: 0 });
   }
 
-  // Slingshots: flat violet plates with neon edges, built from the same
-  // segments the physics bounces off.
+  // Slingshots: flat plates with neon edges, built from the same
+  // segments the physics bounces off. Left red, right gold.
   const slingMeshes = [];
   const slingDefs = [
     [
@@ -631,7 +637,9 @@ export function createRenderer(canvas) {
       [464, 606],
     ],
   ];
-  for (const tri of slingDefs) {
+  const slingColors = [RANGER_RED, GOLD];
+  for (let s = 0; s < slingDefs.length; s++) {
+    const tri = slingDefs[s];
     const group = new THREE.Group();
     const shape = new THREE.Shape();
     shape.moveTo(WX(tri[0][0]), -WZ(tri[0][1]));
@@ -641,10 +649,10 @@ export function createRenderer(canvas) {
     const plateGeo = new THREE.ShapeGeometry(shape);
     plateGeo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x4c1d95,
+      color: 0x2a0a0a,
       roughness: 0.45,
       metalness: 0.3,
-      emissive: NEON_VIOLET,
+      emissive: slingColors[s],
       emissiveIntensity: 0.4,
     });
     const plate = new THREE.Mesh(plateGeo, mat);
@@ -660,8 +668,8 @@ export function createRenderer(canvas) {
     slingMeshes.push({ mat });
   }
 
-  // The wormhole ramp: two glowing rails arcing up from the mouth over
-  // the table, and a pulsing portal ring where the ball enters.
+  // The Mecha Ramp: two glowing rails arcing up from the mouth over the
+  // table, and a pulsing portal ring where the ball enters.
   const rampGroup = new THREE.Group();
   table.add(rampGroup);
   const rampCurve = new THREE.CatmullRomCurve3([
@@ -672,10 +680,10 @@ export function createRenderer(canvas) {
     new THREE.Vector3(WX(260), 30, WZ(58)),
   ]);
   const rampMat = new THREE.MeshStandardMaterial({
-    color: 0x0e7490,
+    color: 0x7f1d1d,
     roughness: 0.3,
     metalness: 0.4,
-    emissive: NEON_CYAN,
+    emissive: RANGER_RED,
     emissiveIntensity: 0.8,
   });
   const rampTube = new THREE.Mesh(new THREE.TubeGeometry(rampCurve, 32, 8, 10), rampMat);
@@ -692,87 +700,87 @@ export function createRenderer(canvas) {
   rampTube2.castShadow = true;
   rampGroup.add(rampTube2);
   const portalMat = new THREE.MeshStandardMaterial({
-    color: 0x083344,
+    color: 0x330000,
     roughness: 0.3,
     metalness: 0.3,
-    emissive: NEON_CYAN,
+    emissive: RANGER_RED,
     emissiveIntensity: 1.0,
   });
-  const portal = new THREE.Mesh(new THREE.TorusGeometry(RAMP.mouth.r, 3.5, 8, 40), portalMat);
+  const portal = new THREE.Mesh(new THREE.TorusGeometry(MECHA_RAMP.mouth.r, 3.5, 8, 40), portalMat);
   portal.rotation.x = -Math.PI / 2;
-  portal.position.set(WX(RAMP.mouth.x), 4, WZ(RAMP.mouth.y));
+  portal.position.set(WX(MECHA_RAMP.mouth.x), 4, WZ(MECHA_RAMP.mouth.y));
   rampGroup.add(portal);
-  const rampLabel = makeLabel('WORMHOLE', { size: 30, color: '#a5f3fc', glow: '#22d3ee' });
+  const rampLabel = makeLabel('MECHA RAMP', { size: 30, color: '#ffcdd2', glow: '#e53935' });
   rampLabel.position.set(WX(486), 26, WZ(306));
   rampGroup.add(rampLabel);
 
-  // The Comet Loop: a second ramp on the upper left, a mirror of the
-  // wormhole in violet and gold, with its own pulsing portal.
-  const cometCurve = new THREE.CatmullRomCurve3([
+  // The Ranger Ramp: a second ramp on the upper left, a mirror of the
+  // mecha ramp in gold, with its own pulsing portal.
+  const rangerCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(WX(92), 6, WZ(180)),
     new THREE.Vector3(WX(130), 55, WZ(120)),
     new THREE.Vector3(WX(190), 88, WZ(70)),
     new THREE.Vector3(WX(240), 72, WZ(58)),
     new THREE.Vector3(WX(270), 30, WZ(56)),
   ]);
-  const cometMat = new THREE.MeshStandardMaterial({
-    color: 0x4c1d95,
+  const rangerMat = new THREE.MeshStandardMaterial({
+    color: 0x7a5c00,
     roughness: 0.3,
     metalness: 0.4,
-    emissive: 0x8b5cf6,
+    emissive: GOLD,
     emissiveIntensity: 0.8,
   });
-  const cometTube = new THREE.Mesh(new THREE.TubeGeometry(cometCurve, 32, 8, 10), cometMat);
-  cometTube.castShadow = true;
-  rampGroup.add(cometTube);
-  const cometPortalMat = new THREE.MeshStandardMaterial({
-    color: 0x2e1065,
+  const rangerTube = new THREE.Mesh(new THREE.TubeGeometry(rangerCurve, 32, 8, 10), rangerMat);
+  rangerTube.castShadow = true;
+  rampGroup.add(rangerTube);
+  const rangerPortalMat = new THREE.MeshStandardMaterial({
+    color: 0x332700,
     roughness: 0.3,
     metalness: 0.3,
-    emissive: 0x8b5cf6,
+    emissive: GOLD,
     emissiveIntensity: 1.0,
   });
-  const cometPortal = new THREE.Mesh(new THREE.TorusGeometry(COMET_RAMP.mouth.r, 3.5, 8, 40), cometPortalMat);
-  cometPortal.rotation.x = -Math.PI / 2;
-  cometPortal.position.set(WX(COMET_RAMP.mouth.x), 4, WZ(COMET_RAMP.mouth.y));
-  rampGroup.add(cometPortal);
-  const cometLabel = makeLabel('COMET LOOP', { size: 30, color: '#e9d5ff', glow: '#8b5cf6' });
-  cometLabel.position.set(WX(96), 26, WZ(224));
-  rampGroup.add(cometLabel);
+  const rangerPortal = new THREE.Mesh(new THREE.TorusGeometry(RANGER_RAMP.mouth.r, 3.5, 8, 40), rangerPortalMat);
+  rangerPortal.rotation.x = -Math.PI / 2;
+  rangerPortal.position.set(WX(RANGER_RAMP.mouth.x), 4, WZ(RANGER_RAMP.mouth.y));
+  rampGroup.add(rangerPortal);
+  const rangerLabel = makeLabel('RANGER RAMP', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
+  rangerLabel.position.set(WX(96), 26, WZ(224));
+  rampGroup.add(rangerLabel);
 
-  // Floating asteroids beside the table: rocky lumps drifting in the
-  // room the machine floats in, clearly outside the playfield.
-  const floatRocks = [];
+  // Floating debris beside the table: dark steel lumps drifting in the
+  // room the machine stands in, clearly outside the playfield.
+  const floatDebris = [];
   for (const [rx, ry, rz, rr] of [
     [-430, 130, -260, 34],
     [440, 90, -180, 26],
     [-400, 60, 320, 22],
     [410, 170, 300, 30],
   ]) {
-    const rock = new THREE.Mesh(
+    const debris = new THREE.Mesh(
       new THREE.IcosahedronGeometry(rr, 0),
-      new THREE.MeshStandardMaterial({ color: 0x6b6258, roughness: 0.95, metalness: 0, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x37474f, roughness: 0.95, metalness: 0.3, flatShading: true }),
     );
-    rock.position.set(rx, ry, rz);
-    rock.rotation.set(rx * 0.01, ry * 0.01, 0);
-    rock.castShadow = true;
-    scene.add(rock);
-    floatRocks.push({ mesh: rock, speed: 0.12 + rr * 0.002, phase: rx * 0.01 });
+    debris.position.set(rx, ry, rz);
+    debris.rotation.set(rx * 0.01, ry * 0.01, 0);
+    debris.castShadow = true;
+    scene.add(debris);
+    floatDebris.push({ mesh: debris, speed: 0.12 + rr * 0.002, phase: rx * 0.01 });
   }
 
   // ---------------------------------------------------------- flippers
   const flipperMat = new THREE.MeshStandardMaterial({
-    color: 0x0e7490,
+    color: 0x7a5c00,
     roughness: 0.25,
     metalness: 0.55,
-    emissive: NEON_CYAN,
+    emissive: GOLD,
     emissiveIntensity: 0.55,
   });
   const flipperCoreMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0xe53935,
     roughness: 0.2,
     metalness: 0.2,
-    emissive: 0xffffff,
+    emissive: RANGER_RED,
     emissiveIntensity: 0.5,
   });
   function makeFlipperMesh() {
@@ -810,16 +818,16 @@ export function createRenderer(canvas) {
   plungerHead.castShadow = true;
   plungerGroup.add(plungerHead);
   const chargeMat = new THREE.MeshStandardMaterial({
-    color: NEON_CYAN,
+    color: GOLD,
     roughness: 0.3,
     metalness: 0.2,
-    emissive: NEON_CYAN,
+    emissive: GOLD,
     emissiveIntensity: 1.2,
   });
   const chargeBar = new THREE.Mesh(new THREE.BoxGeometry(12, 1, 12), chargeMat);
   chargeBar.position.set(0, 2, 26);
   plungerGroup.add(chargeBar);
-  const holdLabel = makeLabel('HOLD SPACE', { size: 28, color: '#c9f6ff', glow: '#22d3ee' });
+  const holdLabel = makeLabel('HOLD SPACE', { size: 28, color: '#ffe9a8', glow: '#ffb020' });
   holdLabel.position.set(0, 46, -58);
   plungerGroup.add(holdLabel);
   table.add(plungerGroup);
@@ -829,7 +837,7 @@ export function createRenderer(canvas) {
   // Chrome, but not a mirror: a near-mirror ball with no environment map
   // would reflect only the dark room and read as a black marble.
   const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.22, emissive: 0x2a3440, emissiveIntensity: 0.5 });
-  const trailMat = new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.3, depthWrite: false });
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.3, depthWrite: false });
   const ballMeshes = new Map(); // ball object -> { mesh, trail: [meshes], hist: [] }
 
   function getBallVisual(ball) {
@@ -868,18 +876,21 @@ export function createRenderer(canvas) {
     combo: $('hud-combo'),
     ballNum: $('hud-ballnum'),
     dots: [...document.querySelectorAll('#hud-dots .dot')],
-    lanes: [...document.querySelectorAll('#hud-lanes .lane')],
-    astLanes: [...document.querySelectorAll('#hud-astlanes .lane')],
-    nova: $('hud-nova'),
-    novaText: $('hud-nova-text'),
+    jackpot: $('hud-jackpot'),
     kickback: $('hud-kickback'),
-    modeRows: [...document.querySelectorAll('#hud-modes .mode-row')],
+    orderName: $('hud-order-name'),
+    orderObjective: $('hud-order-objective'),
+    orderProgress: $('hud-order-progress'),
+    letters: [...document.querySelectorAll('#hud-letters .letter')],
+    marks: [...document.querySelectorAll('#hud-marks .mark')],
+    marksText: $('hud-marks-text'),
     statusSave: $('hud-status-save'),
     statusKick: $('hud-status-kick'),
     statusMulti: $('hud-status-multi'),
-    statusModes: $('hud-status-modes'),
+    statusOrders: $('hud-status-orders'),
     multiball: $('hud-multiball'),
     ballSave: $('hud-ballsave'),
+    bottom: $('hud-bottom'),
     banner: $('banner'),
     bannerTitle: $('banner-title'),
     bannerSub: $('banner-sub'),
@@ -918,7 +929,7 @@ export function createRenderer(canvas) {
       }
       projV.set(WX(f.x), 30, WZ(f.y)).project(camera);
       const sx = (projV.x * 0.5 + 0.5) * 680;
-      const sy = (-projV.y * 0.5 + 0.5) * 720;
+      const sy = (-projV.y * 0.5 + 0.5) * 684;
       // Score popups enter from scale(0.95) + fade, never from nothing,
       // then rise linearly and fade out. Transform/opacity only, so the
       // per-frame update stays on the compositor.
@@ -947,83 +958,77 @@ export function createRenderer(canvas) {
   // ---------------------------------------------------------- frame
   let lastNow = performance.now();
   let lastState = null;
+  const letterClasses = ['lit-r', 'lit-a', 'lit-n', 'lit-g', 'lit-e', 'lit-r2'];
 
   function draw(G) {
     const nowMs = performance.now();
     const dt = Math.min(0.05, Math.max(0, (nowMs - lastNow) / 1000));
     lastNow = nowMs;
 
-    // The black hole's sparks orbit, the portal breathes (frozen under
+    // The villain pit's sparks orbit, the portals breathe (frozen under
     // reduced motion — the flash feedback below still plays).
-    if (!REDUCED) holeGroup.rotation.y += dt * 0.6;
-    const pulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3) * 0.04) + G.features.rampFlash * 0.16;
+    if (!REDUCED) pitGroup.rotation.y += dt * 0.6;
+    const pulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3) * 0.04) + G.features.mechaRampFlash * 0.16;
     portal.scale.set(pulse, pulse, 1);
-    portalMat.emissiveIntensity = 0.8 + G.features.rampFlash * 2;
-    rampMat.emissiveIntensity = 0.7 + G.features.rampFlash * 1.6;
+    portalMat.emissiveIntensity = 0.8 + G.features.mechaRampFlash * 2;
+    rampMat.emissiveIntensity = 0.7 + G.features.mechaRampFlash * 1.6;
 
-    // Bumpers flash and swell when hit: the glow eases out, the swell is
-    // a spring so the hit pops and settles with a slight overshoot.
-    for (let i = 0; i < BUMPERS.length; i++) {
+    // Ranger bumpers flash and swell when hit: the glow eases out, the
+    // swell is a spring so the hit pops and settles with a slight
+    // overshoot. A lit ranger burns brighter than an unlit one.
+    for (let i = 0; i < RANGER_BUMPERS.length; i++) {
       const b = G.features.bumpers[i];
       const visual = bumperMeshes[i];
-      visual.mat.emissiveIntensity = 0.45 + easeOutQuad(b.flash) * 2.2;
+      visual.mat.emissiveIntensity = (b.lit ? 0.9 : 0.25) + easeOutQuad(b.flash) * 2.2;
       const s = 1 + springStep(bumperSprings[i], b.flash * 0.12, dt);
       visual.group.scale.set(s, s, s);
     }
-    // The Nebula Core: the sun breathes, the moons circle, the rings
-    // turn, and each hit lights one ring lamp until the supernova.
-    coreMat.emissiveIntensity = 0.7 + easeOutQuad(G.features.core.flash) * 2.4;
-    const coreScale = 1 + springStep(coreSpring, G.features.core.flash * 0.1, dt);
-    coreSun.scale.set(coreScale, coreScale, coreScale);
-    coreHalo.material.opacity = 0.12 + G.features.core.flash * 0.25;
-    if (!REDUCED) for (const ring of orbitRings) ring.rotation.z += dt * 0.25;
-    for (const moon of moons) {
-      const a = REDUCED ? moon.phase : G.now * moon.speed + moon.phase;
-      const x = Math.cos(a) * moon.radius;
-      const z = Math.sin(a) * moon.radius * Math.cos(moon.tilt);
-      const y = CORE.r - Math.sin(a) * moon.radius * Math.sin(moon.tilt);
-      moon.mesh.position.set(x, y, z);
+    // The Mecha: the torso breathes, the drones circle, and each hit
+    // lights one core lamp until the MEGA BURST.
+    mechaGoldMat.emissiveIntensity = 0.55 + easeOutQuad(G.features.mecha.flash) * 2.4;
+    const mechaScale = 1 + springStep(mechaSpring, G.features.mecha.flash * 0.08, dt);
+    mechaBody.scale.set(mechaScale, mechaScale, mechaScale);
+    mechaHalo.material.opacity = 0.1 + G.features.mecha.flash * 0.25;
+    for (const drone of drones) {
+      const a = REDUCED ? drone.phase : G.now * drone.speed + drone.phase;
+      const x = Math.cos(a) * drone.radius;
+      const z = Math.sin(a) * drone.radius * Math.cos(drone.tilt);
+      const y = MECHA.r - Math.sin(a) * drone.radius * Math.sin(drone.tilt);
+      drone.mesh.position.set(x, y, z);
     }
-    ringLamps.forEach((lamp, i) => {
-      const lit = i < G.features.coreRings;
+    mechaLamps.forEach((lamp, i) => {
+      const lit = i < G.features.mechaRings;
       lamp.material.emissiveIntensity = lit ? 2.2 : 0.12;
       lamp.material.color.set(lit ? 0xffb020 : 0x241a3d);
     });
-    // The comet portal breathes with its own flash.
-    const cometPulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3 + 1.5) * 0.04) + G.features.cometFlash * 0.16;
-    cometPortal.scale.set(cometPulse, cometPulse, 1);
-    cometPortalMat.emissiveIntensity = 0.8 + G.features.cometFlash * 2;
-    cometMat.emissiveIntensity = 0.7 + G.features.cometFlash * 1.6;
+    // The ranger portal breathes with its own flash.
+    const rangerPulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3 + 1.5) * 0.04) + G.features.rangerRampFlash * 0.16;
+    rangerPortal.scale.set(rangerPulse, rangerPulse, 1);
+    rangerPortalMat.emissiveIntensity = 0.8 + G.features.rangerRampFlash * 2;
+    rangerMat.emissiveIntensity = 0.7 + G.features.rangerRampFlash * 1.6;
     // The spinner bar spins to its angle, easing toward it.
     spinnerBar.rotation.y += (G.features.spinner.angle - spinnerBar.rotation.y) * Math.min(1, dt * 10);
     spinnerMat.emissiveIntensity = 0.7 + G.features.spinner.flash * 2;
-    // The floating asteroids drift and tumble slowly.
+    // The floating debris drifts and tumbles slowly.
     if (!REDUCED) {
-      for (const rock of floatRocks) {
+      for (const rock of floatDebris) {
         rock.mesh.rotation.y += dt * rock.speed;
         rock.mesh.position.y += Math.sin(G.now * 0.3 + rock.phase) * dt * 4;
       }
     }
-    // Slings flash violet-pink.
+    // Slings flash red and gold.
     for (let i = 0; i < 2; i++) {
       const s = G.features.slings[i];
       slingMeshes[i].mat.emissiveIntensity = 0.4 + s.flash * 2;
     }
-    // Lanes light up.
+    // Star lanes light up.
     for (let i = 0; i < 3; i++) {
-      const lane = G.features.rollovers[i];
+      const lane = G.features.starLanes[i];
       const visual = laneMeshes[i];
       visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
-      visual.label.material.color.set(lane.lit ? 0xffffff : 0x8a7fd0);
+      visual.label.material.color.set(lane.lit ? 0xffffff : 0xb8a8c8);
     }
-    // Asteroid lanes light up in emerald.
-    for (let i = 0; i < 3; i++) {
-      const lane = G.features.astLanes[i];
-      const visual = astLaneMeshes[i];
-      visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
-      visual.label.material.color.set(lane.lit ? 0xffffff : 0x6fae8e);
-    }
-    // Targets fall flat when hit, then rise again.
+    // Grunts fall flat when hit, then rise again.
     for (let i = 0; i < 3; i++) {
       const t = G.features.targets[i];
       const visual = targetMeshes[i];
@@ -1042,7 +1047,7 @@ export function createRenderer(canvas) {
       mesh.rotation.y = Math.atan2(-(WZ(seg.y2) - WZ(seg.y1)), WX(seg.x2) - WX(seg.x1));
     }
 
-    // Balls: position, wormhole hop, comet trail, black-hole drain.
+    // Balls: position, ramp hop, trail, villain-pit drain.
     const alive = new Set(G.balls);
     for (const [ball] of ballMeshes) {
       if (!alive.has(ball)) removeBallVisual(ball);
@@ -1081,8 +1086,8 @@ export function createRenderer(canvas) {
       const barH = 4 + charge * 40;
       chargeBar.scale.y = barH;
       chargeBar.position.y = barH / 2;
-      chargeMat.color.setHSL(0.52 - charge * 0.5, 0.95, 0.6);
-      chargeMat.emissive.setHSL(0.52 - charge * 0.5, 0.95, 0.55);
+      chargeMat.color.setHSL(0.12 - charge * 0.12, 0.95, 0.6);
+      chargeMat.emissive.setHSL(0.12 - charge * 0.12, 0.95, 0.55);
       holdLabel.visible = G.state === 'ready';
     }
 
@@ -1090,7 +1095,7 @@ export function createRenderer(canvas) {
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
     setText(hud.high, 'high', String(Math.max(G.score, G.highScore)).padStart(7, '0'));
     setText(hud.mult, 'mult', `MULTIPLIER  ×${G.features.multiplier}`);
-    const multColor = G.features.multiplier >= 3 ? '#ff2e88' : '#22d3ee';
+    const multColor = G.features.multiplier >= 3 ? '#ff5252' : '#ffb020';
     if (hud.mult && lastHud.multColor !== multColor) {
       lastHud.multColor = multColor;
       hud.mult.style.color = multColor;
@@ -1099,42 +1104,51 @@ export function createRenderer(canvas) {
     const ballNum = Math.max(1, Math.min(3, 3 - G.ballsLeft));
     setText(hud.ballNum, 'ballNum', `BALL  ${ballNum}  /  3`);
     hud.dots.forEach((dot, i) => dot.classList.toggle('on', i < G.ballsLeft));
-    hud.lanes.forEach((lane, i) => {
-      lane.classList.toggle('lit', !!(G.features.rollovers[i] && G.features.rollovers[i].lit));
-    });
-    hud.astLanes.forEach((lane, i) => {
-      lane.classList.toggle('lit', !!(G.features.astLanes[i] && G.features.astLanes[i].lit));
-    });
     const armed = G.features.jackpotArmed;
-    if (hud.nova) hud.nova.classList.toggle('armed', armed);
-    setText(hud.novaText, 'novaText', armed ? 'ARMED' : '5,000');
+    setText(hud.jackpot, 'jackpot', armed ? 'ARMED' : '+5,000');
     if (hud.kickback) hud.kickback.classList.toggle('armed', G.features.kickbackArmed);
     setText(hud.kickback && hud.kickback.querySelector('span'), 'kickText', G.features.kickbackArmed ? 'KICKBACK ARMED' : 'KICKBACK —');
-    // Modes list: name, progress pips, done check.
-    const modeKeys = ['comet', 'core', 'ast', 'solar'];
-    hud.modeRows.forEach((row, i) => {
-      const key = modeKeys[i];
-      if (!key) return;
-      const mode = G.features.modes[key];
-      const total = { comet: 3, core: 3, ast: 3, solar: 2 }[key];
-      const pips = row.querySelector('.pips');
-      const text = `${mode.progress}/${total}`;
-      if (pips && lastHud[`mode${key}`] !== text + mode.done) {
-        lastHud[`mode${key}`] = text + mode.done;
-        pips.textContent = '●'.repeat(mode.progress) + '○'.repeat(Math.max(0, total - mode.progress));
+    // The live order: name, objective, progress and the ticking timer.
+    const order = G.features.order;
+    const orderDef = ORDERS[order.index];
+    const orderName = orderDef.name;
+    const orderObjective = orderDef.objective;
+    const orderTarget = orderDef.target;
+    setText(hud.orderName, 'orderName', orderName);
+    setText(hud.orderObjective, 'orderObjective', orderObjective);
+    setText(hud.orderProgress, 'orderProgress', `${order.progress}/${orderTarget} · ${Math.max(0, Math.ceil(order.timeLeft))}s`);
+    // RANGER letters: each chip takes its ranger's colour when lit.
+    hud.letters.forEach((chip, i) => {
+      const lit = !!G.features.letters[i];
+      const cls = letterClasses[i];
+      if (lit && !chip.classList.contains(cls)) {
+        chip.classList.remove(...letterClasses);
+        chip.classList.add(cls);
+      } else if (!lit && chip.classList.contains(cls)) {
+        chip.classList.remove(cls);
       }
-      row.classList.toggle('done', mode.done);
     });
+    // Mecha Mark ladder: one rung per completed order, eight to MEGA MODE.
+    hud.marks.forEach((rung, i) => rung.classList.toggle('on', i < order.marks));
+    setText(hud.marksText, 'marksText', order.marks >= 8 ? '8/8 — MEGA MODE!' : `${order.marks}/8 — finish orders to climb`);
     // Table status, right panel.
     const multiLeft = Math.max(0, G.features.jackpotUntil - G.now);
     setText(hud.statusSave, 'statusSave', G.ballSaveUntil > G.now && G.state === 'playing' ? 'BALL SAVE — ON' : 'BALL SAVE —');
     setText(hud.statusKick, 'statusKick', G.features.kickbackArmed ? 'KICKBACK — ARMED' : 'KICKBACK —');
     setText(hud.statusMulti, 'statusMulti', multiLeft > 0 ? `MULTIBALL — ${Math.ceil(multiLeft)}s` : 'MULTIBALL —');
-    const modesDone = modeKeys.filter((k) => G.features.modes[k].done).length;
-    setText(hud.statusModes, 'statusModes', `MODES — ${modesDone}/4`);
+    setText(hud.statusOrders, 'statusOrders', `ORDERS — ${order.completed}/12`);
+    // Bottom bar: the live line under the table.
+    const ballsTotal = G.balls.length + G.ballsLeft;
+    const multiOn = G.features.jackpotUntil > G.now;
+    setText(
+      hud.bottom,
+      'bottom',
+      multiOn
+        ? `★ MECHA MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
+        : `RANGER RUSH · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
+    );
     // Multiball badge: support to the banner's lead — fades in 80ms after
     // the fanfare starts, fade only, no movement.
-    const multiOn = G.features.jackpotUntil > G.now;
     if (hud.multiball) {
       hud.multiball.style.display = multiOn ? 'block' : 'none';
       if (multiOn && !lastHud.multiOn) {
@@ -1176,7 +1190,7 @@ export function createRenderer(canvas) {
         setText(hud.bannerSub, 'bannerSub', G.banner.sub || '');
         if (lastHud.bannerColor !== G.banner.color) {
           lastHud.bannerColor = G.banner.color;
-          hud.bannerTitle.style.color = G.banner.color || '#22d3ee';
+          hud.bannerTitle.style.color = G.banner.color || '#ffb020';
         }
       } else {
         lastHud.bannerKey = null;
@@ -1206,7 +1220,7 @@ export function createRenderer(canvas) {
 
   function resize() {
     const w = canvas.clientWidth || 680;
-    const h = canvas.clientHeight || 720;
+    const h = canvas.clientHeight || 684;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
