@@ -83,17 +83,37 @@ export const PLUNGER_SPOT = { x: 532, y: 665 };
 
 // ------------------------------------------------------------------ features
 
+// Planet bumpers: five worlds now. The two new ones (violet, emerald) fill
+// the empty upper flanks the first table left bare.
 export const BUMPERS = [
-  { x: 170, y: 195, r: 26, score: 100 },
-  { x: 280, y: 155, r: 26, score: 100 },
-  { x: 390, y: 195, r: 26, score: 100 },
+  { x: 170, y: 195, r: 26, score: 100, color: 0x22d3ee },
+  { x: 280, y: 155, r: 26, score: 100, color: 0xff2e88 },
+  { x: 390, y: 195, r: 26, score: 100, color: 0xffb020 },
+  { x: 105, y: 250, r: 26, score: 100, color: 0x8b5cf6 },
+  { x: 455, y: 330, r: 26, score: 100, color: 0x34d399 },
 ];
+
+// The Nebula Core: an orrery at the middle of the table — a sun with
+// orbiting moons. Hitting it lights one orbit ring; the third ring fires
+// the SUPERNOVA, arms the kickback and completes the NEBULA CORE mode.
+export const CORE = { x: 280, y: 330, r: 30, score: 150, supernovaScore: 2500 };
+
+// The spinner: a bar the ball spins through on the way down the middle.
+// A pass scores; it spins freely, so it never blocks the ball.
+export const SPINNER = { x: 280, y: 470, r: 14, score: 100, cooldown: 0.4 };
 
 // Rollover lanes: light S, O, L to bank the SOLAR bonus.
 export const ROLLOVERS = [
   { x: 140, y: 96, r: 17, letter: 'S' },
   { x: 280, y: 88, r: 17, letter: 'O' },
   { x: 420, y: 96, r: 17, letter: 'L' },
+];
+
+// Asteroid lanes, lower down the table: light A, S, T for the bonus.
+export const AST_LANES = [
+  { x: 160, y: 480, r: 17, letter: 'A' },
+  { x: 280, y: 520, r: 17, letter: 'S' },
+  { x: 400, y: 480, r: 17, letter: 'T' },
 ];
 
 // Drop targets on the left wall: knock I, O, N down to arm the nova.
@@ -123,7 +143,7 @@ export const SLINGS = [
   },
 ];
 
-// The ramp: a sensor at its mouth. A fast ball through the mouth scores
+// The ramps: a sensor at each mouth. A fast ball through the mouth scores
 // and rides the (drawn) ramp back to the top of the table.
 export const RAMP = {
   mouth: { x: 468, y: 262, r: 30 },
@@ -132,6 +152,16 @@ export const RAMP = {
   jackpotScore: 5000,
   // Where the ball re-enters after riding the ramp, and how fast.
   reentry: { x: 300, y: 64, vx: 170, vy: 260 },
+};
+
+// The Comet Loop: a second ramp on the upper left, a mirror of the
+// wormhole. It pays 500 a ride and counts toward the COMET CHASE mode;
+// only the wormhole pays the nova jackpot.
+export const COMET_RAMP = {
+  mouth: { x: 92, y: 180, r: 30 },
+  minSpeed: 480,
+  score: 500,
+  reentry: { x: 260, y: 64, vx: -170, vy: 260 },
 };
 
 // ------------------------------------------------------------------ scoring
@@ -144,6 +174,21 @@ export const SCORES = {
   ramp: 500,
   jackpot: 5000,
   goldBonus: 1000,
+  core: 150,
+  supernova: 2500,
+  spinner: 100,
+  asteroidBonus: 1000,
+  modeBonus: 2000,
+};
+
+// Four modes, each completed once a game for the mode bonus: COMET CHASE
+// (3 comet-loop rides), NEBULA CORE (3 orbit rings), ASTEROID RUN (A-S-T
+// lit) and SOLAR FLARE (S-O-L completed twice).
+export const MODES = {
+  comet: { name: 'COMET CHASE', total: 3 },
+  core: { name: 'NEBULA CORE', total: 3 },
+  ast: { name: 'ASTEROID RUN', total: 3 },
+  solar: { name: 'SOLAR FLARE', total: 2 },
 };
 
 export const MULTIPLIER_MAX = 5; // combo raises the multiplier, at most 5x

@@ -12,7 +12,7 @@
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, RAMP, FLIPPER_RADIUS } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, RAMP, COMET_RAMP, CORE, SPINNER, BUMPERS, AST_LANES, FLIPPER_RADIUS } from './config.js';
 import { flipperSegment } from './physics.js';
 
 const THREE = window.THREE;
@@ -26,6 +26,26 @@ const NEON_CYAN = 0x22d3ee;
 const NEON_PINK = 0xff2e88;
 const NEON_VIOLET = 0x8b5cf6;
 const STAR_WHITE = 0xf2f0ff;
+
+// Reduced motion: ambient 3D motion (orbiting moons, drifting rocks,
+// breathing portals) freezes; hit feedback and gameplay keep moving.
+const REDUCED =
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Springy hit swell (Emil: bounce 0.1-0.3, playful feedback only).
+// Semi-implicit Euler, stiffness 220, damping ~0.54 -> one small overshoot
+// then settle. Each bumper and the core sun owns one spring.
+function springStep(s, target, dt) {
+  s.v += (target - s.x) * 220 * dt;
+  s.v *= Math.exp(-16 * dt);
+  s.x += s.v * dt;
+  return s.x;
+}
+const bumperSprings = BUMPERS.map(() => ({ x: 0, v: 0 }));
+const coreSpring = { x: 0, v: 0 };
+
+// Ease-out for flash-driven glow: fast pop, slow settle.
+const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 
 // ------------------------------------------------------------------ helpers
 
@@ -119,6 +139,58 @@ function makePlayfieldTexture() {
     ctx.arc(x, y, r * 4, 0, Math.PI * 2);
     ctx.fill();
   }
+  // A milky-way band: a diagonal wash of faint stars across the table,
+  // so the middle of the playfield never reads as empty black.
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(-0.6);
+  for (let i = 0; i < 260; i++) {
+    const x = (rand() - 0.5) * w * 1.4;
+    const y = (rand() - 0.5) * 130;
+    const r = rand() * 1.3 + 0.3;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(220, 225, 255, ${0.25 + rand() * 0.5})`;
+    ctx.fill();
+  }
+  ctx.restore();
+  // Asteroid clusters painted on the playfield: dark rocky blobs with
+  // crater dots, in the corners the ball rolls through rarely.
+  const asteroids = [
+    [52, 470, 26],
+    [460, 470, 30],
+    [72, 620, 22],
+    [452, 600, 24],
+    [255, 590, 20],
+  ];
+  for (const [ax, ay, ar] of asteroids) {
+    const g = ctx.createRadialGradient(ax - ar * 0.3, ay - ar * 0.3, ar * 0.1, ax, ay, ar);
+    g.addColorStop(0, 'rgba(120, 110, 130, 0.55)');
+    g.addColorStop(1, 'rgba(60, 52, 72, 0.25)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const cx = ax + (rand() - 0.5) * ar * 1.2;
+      const cy = ay + (rand() - 0.5) * ar * 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2 + rand() * 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(30, 26, 40, 0.5)';
+      ctx.fill();
+    }
+  }
+  // A faint orbit ring painted around the Nebula Core's home, so the
+  // centerpiece reads as an orrery even before the moons pass over it.
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255, 176, 32, 0.20)';
+  ctx.lineWidth = 2;
+  ctx.ellipse((280 * w) / 560, (330 * h) / 700, 58, 58, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+  ctx.ellipse((280 * w) / 560, (330 * h) / 700, 76, 76, 0, 0, Math.PI * 2);
+  ctx.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.anisotropy = 8;
   return texture;
@@ -340,18 +412,19 @@ export function createRenderer(canvas) {
   const featureGroup = new THREE.Group();
   table.add(featureGroup);
 
-  // Planet bumpers: shaded spheres with a flat ring, in three worlds.
-  const bumperColors = [0x22d3ee, 0xff2e88, 0xffb020];
+  // Planet bumpers: shaded spheres with a flat ring, one per world in
+  // the config — five now, filling the upper flanks.
   const bumperMeshes = [];
-  for (let i = 0; i < 3; i++) {
-    const def = { x: [170, 280, 390][i], y: [195, 155, 195][i], r: 26 };
+  for (let i = 0; i < BUMPERS.length; i++) {
+    const def = BUMPERS[i];
+    const bumperColor = def.color;
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
-      color: bumperColors[i],
+      color: bumperColor,
       roughness: 0.3,
       metalness: 0.1,
-      emissive: bumperColors[i],
+      emissive: bumperColor,
       emissiveIntensity: 0.45,
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(def.r, 26, 20), mat);
@@ -360,7 +433,7 @@ export function createRenderer(canvas) {
     group.add(sphere);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(def.r + 5, 2.5, 8, 40),
-      new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: bumperColors[i], emissiveIntensity: 0.5, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: bumperColor, emissiveIntensity: 0.5, roughness: 0.5 }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 4;
@@ -379,6 +452,66 @@ export function createRenderer(canvas) {
     featureGroup.add(group);
     bumperMeshes.push({ group, mat, ringMat: ring.material });
   }
+
+  // The Nebula Core: an orrery at the middle of the table. A glowing sun
+  // with two tilted orbit rings and three moons that circle it — the
+  // moons are visual, the sun itself is the bumper the ball hits.
+  const coreGroup = new THREE.Group();
+  coreGroup.position.set(WX(CORE.x), 0, WZ(CORE.y));
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0xffb020,
+    roughness: 0.35,
+    metalness: 0.1,
+    emissive: 0xffb020,
+    emissiveIntensity: 0.7,
+  });
+  const coreSun = new THREE.Mesh(new THREE.SphereGeometry(CORE.r, 28, 20), coreMat);
+  coreSun.position.y = CORE.r;
+  coreSun.castShadow = true;
+  coreGroup.add(coreSun);
+  const coreHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(CORE.r * 1.35, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.14, depthWrite: false }),
+  );
+  coreHalo.position.y = CORE.r;
+  coreGroup.add(coreHalo);
+  const orbitRings = [];
+  for (const [radius, tilt, color] of [
+    [52, 0.5, 0x22d3ee],
+    [74, -0.4, 0xff2e88],
+  ]) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 2.2, 8, 64),
+      new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: color, emissiveIntensity: 0.7, roughness: 0.5 }),
+    );
+    ring.rotation.x = Math.PI / 2 + tilt;
+    ring.position.y = CORE.r;
+    coreGroup.add(ring);
+    orbitRings.push(ring);
+  }
+  const moonMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.4, metalness: 0.5, emissive: 0x8a90a8, emissiveIntensity: 0.4 });
+  const moons = [];
+  for (let i = 0; i < 3; i++) {
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 9 : 7, 12, 10), moonMat);
+    moon.castShadow = true;
+    coreGroup.add(moon);
+    moons.push({ mesh: moon, radius: i === 0 ? 52 : 74, speed: 0.9 - i * 0.22, phase: (i / 3) * Math.PI * 2, tilt: i === 0 ? 0.5 : -0.4 });
+  }
+  // Three ring lamps: each core hit lights one; all three lit is the
+  // supernova. They sit on the orbit ring so the progress reads at a look.
+  const ringLampMat = new THREE.MeshStandardMaterial({ color: 0x241a3d, emissive: 0xffb020, emissiveIntensity: 0.12, roughness: 0.4 });
+  const ringLamps = [];
+  for (let i = 0; i < 3; i++) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), ringLampMat.clone());
+    const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+    lamp.position.set(Math.cos(a) * 52, CORE.r, Math.sin(a) * 52);
+    coreGroup.add(lamp);
+    ringLamps.push(lamp);
+  }
+  const coreLabel = makeLabel('CORE 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
+  coreLabel.position.set(0, 8, 62);
+  coreGroup.add(coreLabel);
+  featureGroup.add(coreGroup);
 
   // Rollover lanes: glowing rings on the table that light up when hit.
   const laneMeshes = [];
@@ -407,8 +540,55 @@ export function createRenderer(canvas) {
     laneMeshes.push({ group, mat, label });
   }
 
-  // Drop targets: standing crystal slabs on the left wall. When hit they
-  // fall flat; a beat later the table pops them back up.
+  // Asteroid lanes: the same glowing rings as S-O-L, in emerald, lower
+  // down the table. Light A-S-T for the asteroid bonus.
+  const astLaneMeshes = [];
+  for (let i = 0; i < AST_LANES.length; i++) {
+    const def = AST_LANES[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x1a1030,
+      emissive: 0x34d399,
+      emissiveIntensity: 0.15,
+      roughness: 0.5,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(17, 3.5, 8, 32), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 3;
+    group.add(ring);
+    const label = makeLabel(def.letter, { size: 44, color: '#ffffff', glow: '#34d399' });
+    label.position.y = 16;
+    group.add(label);
+    featureGroup.add(group);
+    astLaneMeshes.push({ group, mat, label });
+  }
+
+  // The spinner: a bar on a post the ball spins through on its way down
+  // the middle. It turns freely and never blocks the ball.
+  const spinnerGroup = new THREE.Group();
+  spinnerGroup.position.set(WX(SPINNER.x), 0, WZ(SPINNER.y));
+  const spinnerPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(5, 7, 20, 10),
+    new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.4, metalness: 0.5, emissive: 0x34d399, emissiveIntensity: 0.4 }),
+  );
+  spinnerPost.position.y = 10;
+  spinnerGroup.add(spinnerPost);
+  const spinnerMat = new THREE.MeshStandardMaterial({
+    color: 0xd8f7e8,
+    roughness: 0.25,
+    metalness: 0.6,
+    emissive: 0x34d399,
+    emissiveIntensity: 0.7,
+  });
+  const spinnerBar = new THREE.Mesh(new THREE.BoxGeometry(56, 7, 10), spinnerMat);
+  spinnerBar.position.y = 22;
+  spinnerBar.castShadow = true;
+  spinnerGroup.add(spinnerBar);
+  const spinnerLabel = makeLabel('SPINNER', { size: 28, color: '#d8f7e8', glow: '#34d399' });
+  spinnerLabel.position.set(0, 6, 44);
+  spinnerGroup.add(spinnerLabel);
+  featureGroup.add(spinnerGroup);
   const targetMeshes = [];
   for (let i = 0; i < 3; i++) {
     const def = [
@@ -526,6 +706,60 @@ export function createRenderer(canvas) {
   rampLabel.position.set(WX(486), 26, WZ(306));
   rampGroup.add(rampLabel);
 
+  // The Comet Loop: a second ramp on the upper left, a mirror of the
+  // wormhole in violet and gold, with its own pulsing portal.
+  const cometCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(WX(92), 6, WZ(180)),
+    new THREE.Vector3(WX(130), 55, WZ(120)),
+    new THREE.Vector3(WX(190), 88, WZ(70)),
+    new THREE.Vector3(WX(240), 72, WZ(58)),
+    new THREE.Vector3(WX(270), 30, WZ(56)),
+  ]);
+  const cometMat = new THREE.MeshStandardMaterial({
+    color: 0x4c1d95,
+    roughness: 0.3,
+    metalness: 0.4,
+    emissive: 0x8b5cf6,
+    emissiveIntensity: 0.8,
+  });
+  const cometTube = new THREE.Mesh(new THREE.TubeGeometry(cometCurve, 32, 8, 10), cometMat);
+  cometTube.castShadow = true;
+  rampGroup.add(cometTube);
+  const cometPortalMat = new THREE.MeshStandardMaterial({
+    color: 0x2e1065,
+    roughness: 0.3,
+    metalness: 0.3,
+    emissive: 0x8b5cf6,
+    emissiveIntensity: 1.0,
+  });
+  const cometPortal = new THREE.Mesh(new THREE.TorusGeometry(COMET_RAMP.mouth.r, 3.5, 8, 40), cometPortalMat);
+  cometPortal.rotation.x = -Math.PI / 2;
+  cometPortal.position.set(WX(COMET_RAMP.mouth.x), 4, WZ(COMET_RAMP.mouth.y));
+  rampGroup.add(cometPortal);
+  const cometLabel = makeLabel('COMET LOOP', { size: 30, color: '#e9d5ff', glow: '#8b5cf6' });
+  cometLabel.position.set(WX(96), 26, WZ(224));
+  rampGroup.add(cometLabel);
+
+  // Floating asteroids beside the table: rocky lumps drifting in the
+  // room the machine floats in, clearly outside the playfield.
+  const floatRocks = [];
+  for (const [rx, ry, rz, rr] of [
+    [-430, 130, -260, 34],
+    [440, 90, -180, 26],
+    [-400, 60, 320, 22],
+    [410, 170, 300, 30],
+  ]) {
+    const rock = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(rr, 0),
+      new THREE.MeshStandardMaterial({ color: 0x6b6258, roughness: 0.95, metalness: 0, flatShading: true }),
+    );
+    rock.position.set(rx, ry, rz);
+    rock.rotation.set(rx * 0.01, ry * 0.01, 0);
+    rock.castShadow = true;
+    scene.add(rock);
+    floatRocks.push({ mesh: rock, speed: 0.12 + rr * 0.002, phase: rx * 0.01 });
+  }
+
   // ---------------------------------------------------------- flippers
   const flipperMat = new THREE.MeshStandardMaterial({
     color: 0x0e7490,
@@ -631,11 +865,19 @@ export function createRenderer(canvas) {
     score: $('hud-score'),
     high: $('hud-high'),
     mult: $('hud-mult'),
+    combo: $('hud-combo'),
     ballNum: $('hud-ballnum'),
     dots: [...document.querySelectorAll('#hud-dots .dot')],
     lanes: [...document.querySelectorAll('#hud-lanes .lane')],
+    astLanes: [...document.querySelectorAll('#hud-astlanes .lane')],
     nova: $('hud-nova'),
     novaText: $('hud-nova-text'),
+    kickback: $('hud-kickback'),
+    modeRows: [...document.querySelectorAll('#hud-modes .mode-row')],
+    statusSave: $('hud-status-save'),
+    statusKick: $('hud-status-kick'),
+    statusMulti: $('hud-status-multi'),
+    statusModes: $('hud-status-modes'),
     multiball: $('hud-multiball'),
     ballSave: $('hud-ballsave'),
     banner: $('banner'),
@@ -677,9 +919,20 @@ export function createRenderer(canvas) {
       projV.set(WX(f.x), 30, WZ(f.y)).project(camera);
       const sx = (projV.x * 0.5 + 0.5) * 680;
       const sy = (-projV.y * 0.5 + 0.5) * 720;
-      div.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      // Score popups enter from scale(0.95) + fade, never from nothing,
+      // then rise linearly and fade out. Transform/opacity only, so the
+      // per-frame update stays on the compositor.
+      const age = f.maxLife - f.life;
+      const enter = Math.min(1, age / 0.18);
+      const ease = 1 - (1 - enter) * (1 - enter) * (1 - enter);
+      const scale = REDUCED ? 1 : 0.95 + 0.05 * ease;
+      const rise = REDUCED ? 0 : -24 * (1 - f.life / f.maxLife);
+      div.style.transform = `translate(${sx.toFixed(1)}px, ${(sy + rise).toFixed(1)}px) scale(${scale.toFixed(3)})`;
       div.style.opacity = Math.max(0, f.life / f.maxLife).toFixed(2);
-      div.style.color = f.color || '#f5c542';
+      if (div._c !== f.color) {
+        div._c = f.color || '#f5c542';
+        div.style.color = div._c;
+      }
       if (div.textContent !== f.text) div.textContent = f.text;
     }
     for (const [f, div] of floatDivs) {
@@ -700,20 +953,56 @@ export function createRenderer(canvas) {
     const dt = Math.min(0.05, Math.max(0, (nowMs - lastNow) / 1000));
     lastNow = nowMs;
 
-    // The black hole's sparks orbit, the portal breathes.
-    holeGroup.rotation.y += dt * 0.6;
-    const pulse = 1 + Math.sin(G.now * 3) * 0.04 + G.features.rampFlash * 0.16;
+    // The black hole's sparks orbit, the portal breathes (frozen under
+    // reduced motion — the flash feedback below still plays).
+    if (!REDUCED) holeGroup.rotation.y += dt * 0.6;
+    const pulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3) * 0.04) + G.features.rampFlash * 0.16;
     portal.scale.set(pulse, pulse, 1);
     portalMat.emissiveIntensity = 0.8 + G.features.rampFlash * 2;
     rampMat.emissiveIntensity = 0.7 + G.features.rampFlash * 1.6;
 
-    // Bumpers flash and swell when hit.
-    for (let i = 0; i < 3; i++) {
+    // Bumpers flash and swell when hit: the glow eases out, the swell is
+    // a spring so the hit pops and settles with a slight overshoot.
+    for (let i = 0; i < BUMPERS.length; i++) {
       const b = G.features.bumpers[i];
       const visual = bumperMeshes[i];
-      visual.mat.emissiveIntensity = 0.45 + b.flash * 2.2;
-      const s = 1 + b.flash * 0.12;
+      visual.mat.emissiveIntensity = 0.45 + easeOutQuad(b.flash) * 2.2;
+      const s = 1 + springStep(bumperSprings[i], b.flash * 0.12, dt);
       visual.group.scale.set(s, s, s);
+    }
+    // The Nebula Core: the sun breathes, the moons circle, the rings
+    // turn, and each hit lights one ring lamp until the supernova.
+    coreMat.emissiveIntensity = 0.7 + easeOutQuad(G.features.core.flash) * 2.4;
+    const coreScale = 1 + springStep(coreSpring, G.features.core.flash * 0.1, dt);
+    coreSun.scale.set(coreScale, coreScale, coreScale);
+    coreHalo.material.opacity = 0.12 + G.features.core.flash * 0.25;
+    if (!REDUCED) for (const ring of orbitRings) ring.rotation.z += dt * 0.25;
+    for (const moon of moons) {
+      const a = REDUCED ? moon.phase : G.now * moon.speed + moon.phase;
+      const x = Math.cos(a) * moon.radius;
+      const z = Math.sin(a) * moon.radius * Math.cos(moon.tilt);
+      const y = CORE.r - Math.sin(a) * moon.radius * Math.sin(moon.tilt);
+      moon.mesh.position.set(x, y, z);
+    }
+    ringLamps.forEach((lamp, i) => {
+      const lit = i < G.features.coreRings;
+      lamp.material.emissiveIntensity = lit ? 2.2 : 0.12;
+      lamp.material.color.set(lit ? 0xffb020 : 0x241a3d);
+    });
+    // The comet portal breathes with its own flash.
+    const cometPulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3 + 1.5) * 0.04) + G.features.cometFlash * 0.16;
+    cometPortal.scale.set(cometPulse, cometPulse, 1);
+    cometPortalMat.emissiveIntensity = 0.8 + G.features.cometFlash * 2;
+    cometMat.emissiveIntensity = 0.7 + G.features.cometFlash * 1.6;
+    // The spinner bar spins to its angle, easing toward it.
+    spinnerBar.rotation.y += (G.features.spinner.angle - spinnerBar.rotation.y) * Math.min(1, dt * 10);
+    spinnerMat.emissiveIntensity = 0.7 + G.features.spinner.flash * 2;
+    // The floating asteroids drift and tumble slowly.
+    if (!REDUCED) {
+      for (const rock of floatRocks) {
+        rock.mesh.rotation.y += dt * rock.speed;
+        rock.mesh.position.y += Math.sin(G.now * 0.3 + rock.phase) * dt * 4;
+      }
     }
     // Slings flash violet-pink.
     for (let i = 0; i < 2; i++) {
@@ -726,6 +1015,13 @@ export function createRenderer(canvas) {
       const visual = laneMeshes[i];
       visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
       visual.label.material.color.set(lane.lit ? 0xffffff : 0x8a7fd0);
+    }
+    // Asteroid lanes light up in emerald.
+    for (let i = 0; i < 3; i++) {
+      const lane = G.features.astLanes[i];
+      const visual = astLaneMeshes[i];
+      visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
+      visual.label.material.color.set(lane.lit ? 0xffffff : 0x6fae8e);
     }
     // Targets fall flat when hit, then rise again.
     for (let i = 0; i < 3; i++) {
@@ -794,30 +1090,96 @@ export function createRenderer(canvas) {
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
     setText(hud.high, 'high', String(Math.max(G.score, G.highScore)).padStart(7, '0'));
     setText(hud.mult, 'mult', `MULTIPLIER  ×${G.features.multiplier}`);
-    if (hud.mult) hud.mult.style.color = G.features.multiplier >= 3 ? '#ff2e88' : '#22d3ee';
+    const multColor = G.features.multiplier >= 3 ? '#ff2e88' : '#22d3ee';
+    if (hud.mult && lastHud.multColor !== multColor) {
+      lastHud.multColor = multColor;
+      hud.mult.style.color = multColor;
+    }
+    setText(hud.combo, 'combo', G.features.combo > 1 ? `COMBO  ${G.features.combo} HITS` : 'COMBO  —');
     const ballNum = Math.max(1, Math.min(3, 3 - G.ballsLeft));
     setText(hud.ballNum, 'ballNum', `BALL  ${ballNum}  /  3`);
     hud.dots.forEach((dot, i) => dot.classList.toggle('on', i < G.ballsLeft));
     hud.lanes.forEach((lane, i) => {
       lane.classList.toggle('lit', !!(G.features.rollovers[i] && G.features.rollovers[i].lit));
     });
+    hud.astLanes.forEach((lane, i) => {
+      lane.classList.toggle('lit', !!(G.features.astLanes[i] && G.features.astLanes[i].lit));
+    });
     const armed = G.features.jackpotArmed;
     if (hud.nova) hud.nova.classList.toggle('armed', armed);
     setText(hud.novaText, 'novaText', armed ? 'ARMED' : '5,000');
-    if (hud.multiball) hud.multiball.style.display = G.features.jackpotUntil > G.now ? 'block' : 'none';
+    if (hud.kickback) hud.kickback.classList.toggle('armed', G.features.kickbackArmed);
+    setText(hud.kickback && hud.kickback.querySelector('span'), 'kickText', G.features.kickbackArmed ? 'KICKBACK ARMED' : 'KICKBACK —');
+    // Modes list: name, progress pips, done check.
+    const modeKeys = ['comet', 'core', 'ast', 'solar'];
+    hud.modeRows.forEach((row, i) => {
+      const key = modeKeys[i];
+      if (!key) return;
+      const mode = G.features.modes[key];
+      const total = { comet: 3, core: 3, ast: 3, solar: 2 }[key];
+      const pips = row.querySelector('.pips');
+      const text = `${mode.progress}/${total}`;
+      if (pips && lastHud[`mode${key}`] !== text + mode.done) {
+        lastHud[`mode${key}`] = text + mode.done;
+        pips.textContent = '●'.repeat(mode.progress) + '○'.repeat(Math.max(0, total - mode.progress));
+      }
+      row.classList.toggle('done', mode.done);
+    });
+    // Table status, right panel.
+    const multiLeft = Math.max(0, G.features.jackpotUntil - G.now);
+    setText(hud.statusSave, 'statusSave', G.ballSaveUntil > G.now && G.state === 'playing' ? 'BALL SAVE — ON' : 'BALL SAVE —');
+    setText(hud.statusKick, 'statusKick', G.features.kickbackArmed ? 'KICKBACK — ARMED' : 'KICKBACK —');
+    setText(hud.statusMulti, 'statusMulti', multiLeft > 0 ? `MULTIBALL — ${Math.ceil(multiLeft)}s` : 'MULTIBALL —');
+    const modesDone = modeKeys.filter((k) => G.features.modes[k].done).length;
+    setText(hud.statusModes, 'statusModes', `MODES — ${modesDone}/4`);
+    // Multiball badge: support to the banner's lead — fades in 80ms after
+    // the fanfare starts, fade only, no movement.
+    const multiOn = G.features.jackpotUntil > G.now;
+    if (hud.multiball) {
+      hud.multiball.style.display = multiOn ? 'block' : 'none';
+      if (multiOn && !lastHud.multiOn) {
+        lastHud.multiOn = true;
+        if (!REDUCED) {
+          hud.multiball.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: 200, delay: 80, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+          );
+        }
+      } else if (!multiOn) {
+        lastHud.multiOn = false;
+      }
+    }
     if (hud.ballSave) hud.ballSave.style.display = G.ballSaveUntil > G.now && G.state === 'playing' ? 'block' : 'none';
 
-    // Banner.
+    // Banner (fanfare lead): enters from scale(0.95) + fade, 250ms
+    // ease-out, transform-origin center — it is a centered overlay, not
+    // a trigger-anchored popover. WAAPI replaces any in-flight entrance
+    // on re-trigger, so rapid jackpots never stack animations.
     if (hud.banner) {
       const show = !!G.banner && G.bannerUntil > G.now;
       hud.banner.style.display = show ? 'block' : 'none';
       if (show) {
+        const key = `${G.banner.text}|${G.bannerUntil}`;
+        if (lastHud.bannerKey !== key) {
+          lastHud.bannerKey = key;
+          if (!REDUCED) {
+            hud.banner.animate(
+              [
+                { transform: 'translate(-50%, -50%) scale(0.95)', opacity: 0 },
+                { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+              ],
+              { duration: 250, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+            );
+          }
+        }
         setText(hud.bannerTitle, 'bannerTitle', G.banner.text);
         setText(hud.bannerSub, 'bannerSub', G.banner.sub || '');
         if (lastHud.bannerColor !== G.banner.color) {
           lastHud.bannerColor = G.banner.color;
           hud.bannerTitle.style.color = G.banner.color || '#22d3ee';
         }
+      } else {
+        lastHud.bannerKey = null;
       }
     }
     drawFloats(G);

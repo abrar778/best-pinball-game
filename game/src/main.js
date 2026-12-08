@@ -161,6 +161,27 @@ export function makeGame(canvas) {
         case 'ramp':
           audio.ramp();
           break;
+        case 'comet':
+          audio.comet();
+          break;
+        case 'core':
+          audio.core();
+          break;
+        case 'supernova':
+          audio.supernova();
+          showBanner('★ SUPERNOVA ★', '+2,500 — kickback armed', '#ffb020', 3);
+          break;
+        case 'spinner':
+          audio.spinner();
+          break;
+        case 'asteroid':
+          audio.gold();
+          showBanner('ASTEROID BONUS', '+1,000 — A-S-T complete', '#34d399', 2);
+          break;
+        case 'mode':
+          audio.mode();
+          showBanner('MODE COMPLETE', `${ev.mode} — +2,000`, '#ffe9a8', 2.5);
+          break;
         case 'armed':
           audio.armed();
           showBanner('NOVA ARMED', 'Hit the wormhole to cash 5,000', '#ff2e88', 2.5);
@@ -184,6 +205,14 @@ export function makeGame(canvas) {
     if (G.ballSaveUntil > G.now) {
       // The ball save forgives this drain: a fresh ball, no ball lost.
       showBanner('BALL SAVED', 'The nebula gives it back', '#22d3ee', 2);
+      G.ballsLeft += 1;
+      serveBall();
+      return;
+    }
+    if (G.features.kickbackArmed) {
+      // The kickback fires once: the kicker throws a fresh ball back in.
+      G.features.kickbackArmed = false;
+      showBanner('KICKBACK!', 'The core throws the ball back', '#ffb020', 2);
       G.ballsLeft += 1;
       serveBall();
       return;
@@ -255,6 +284,24 @@ export function makeGame(canvas) {
     // The drain is the gap under the flippers: past it, the ball is gone.
     for (const ball of [...G.balls]) {
       if (ball.y > TABLE_H + 30) drainBall(ball);
+    }
+
+    // A ball that falls back into the plunger lane and comes to rest there
+    // is a ball to launch again, not a ball lost: re-serve it. Only when
+    // it is the sole live ball, so a multiball never freezes mid-flight.
+    if (G.state === 'playing' && G.balls.length === 1) {
+      const only = G.balls[0];
+      const speed = Math.hypot(only.vx, only.vy);
+      if (only.x > 512 && only.y > 640 && speed < 30) {
+        only.x = PLUNGER_SPOT.x;
+        only.y = PLUNGER_SPOT.y;
+        only.vx = 0;
+        only.vy = 0;
+        G.state = 'ready';
+        G.plungerCharge = 0;
+        G.ballSaveUntil = 0;
+        showBanner('BACK IN THE LANE', 'Launch it again', '#22d3ee', 1.5);
+      }
     }
   }
 
@@ -341,8 +388,15 @@ export function makeGame(canvas) {
       G.features.combo = 10;
       G.features.multiplier = 3;
       G.features.bumpers[0].flash = 1;
+      G.features.bumpers[3].flash = 1;
       G.features.rollovers[0].lit = true;
       G.features.goldLit = 1;
+      G.features.astLanes[0].lit = true;
+      G.features.astLit = 1;
+      G.features.coreRings = 1;
+      G.features.modes.comet.progress = 1;
+      G.features.core.flash = 1;
+      G.features.spinner.flash = 1;
       const ball = G.balls[0];
       ball.x = 280;
       ball.y = 320;
@@ -362,6 +416,16 @@ export function makeGame(canvas) {
         r.lit = true;
       });
       G.features.goldLit = 3;
+      G.features.astLanes.forEach((r) => {
+        r.lit = true;
+      });
+      G.features.astLit = 3;
+      G.features.coreRings = 3;
+      G.features.kickbackArmed = true;
+      G.features.modes.comet.progress = 3;
+      G.features.modes.core.progress = 3;
+      G.features.modes.ast.progress = 3;
+      G.features.modes.solar.progress = 2;
       const ball = G.balls[0];
       ball.x = 300;
       ball.y = 260;
@@ -403,6 +467,14 @@ export function makeGame(canvas) {
         ballsLeft: G.ballsLeft,
         multiplier: G.features.multiplier,
         jackpotArmed: G.features.jackpotArmed,
+        kickbackArmed: G.features.kickbackArmed,
+        counts: { ...G.features.counts },
+        modes: {
+          comet: { ...G.features.modes.comet },
+          core: { ...G.features.modes.core },
+          ast: { ...G.features.modes.ast },
+          solar: { ...G.features.modes.solar },
+        },
       };
     },
   };

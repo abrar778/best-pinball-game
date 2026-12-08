@@ -4,6 +4,14 @@
    text stays crisp. The stage is a fixed 1280x720, scaled by script to
    fit the window, so screenshots are always the same frame. */
 
+/* Motion tokens (Emil Kowalski rules): strong custom easings, never the
+   built-in ones; exact properties in every transition, never `all`;
+   UI stays under 300ms; nothing enters from scale(0). */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 html,
 body {
   margin: 0;
@@ -34,12 +42,33 @@ body {
   width: 300px;
   height: 720px;
   box-sizing: border-box;
-  padding: 28px 24px;
+  padding: 20px 20px;
   background: #0a0618;
   border: 2px solid #3b2a6b;
   text-align: center;
   flex: none;
 }
+
+/* The left panel is the densest — score, lanes, nova, modes, kickback —
+   and measured 78px over the 720px frame, cutting the modes list off in
+   screenshots. Scoped tightening so the right panel keeps its spacing. */
+#panel-left { padding: 12px 16px; }
+#panel-left .subtitle { margin: 6px 0 8px; }
+#panel-left .label { margin-top: 7px; }
+#panel-left .score { font-size: 30px; margin-top: 2px; }
+#panel-left .high { font-size: 22px; margin-top: 2px; }
+#panel-left .mult { margin-top: 8px; }
+#panel-left .combo { margin-top: 4px; }
+#panel-left .ballnum { margin-top: 6px; }
+#panel-left #hud-dots { margin-top: 5px; }
+#panel-left #hud-lanes,
+#panel-left #hud-astlanes { margin-top: 5px; }
+#panel-left .hint { margin-top: 5px; }
+#panel-left #hud-nova { width: 48px; height: 48px; line-height: 48px; margin-top: 5px; }
+#panel-left .lane { width: 28px; height: 28px; line-height: 28px; }
+#panel-left #hud-modes { margin-top: 5px; }
+#panel-left .mode-row { margin: 3px 0; }
+#panel-left #hud-kickback { margin-top: 6px; }
 
 .brand {
   color: #22d3ee;
@@ -58,14 +87,14 @@ body {
   color: #c9b8ff;
   font-size: 14px;
   letter-spacing: 2px;
-  margin: 10px 0 26px;
+  margin: 10px 0 14px;
 }
 
 .label {
   color: #9fb8c8;
   font-size: 14px;
   letter-spacing: 2px;
-  margin-top: 22px;
+  margin-top: 12px;
 }
 
 .score {
@@ -87,18 +116,26 @@ body {
   color: #22d3ee;
   font-size: 21px;
   font-weight: bold;
-  margin-top: 24px;
+  margin-top: 12px;
   text-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+}
+
+.combo {
+  color: #ffe9a8;
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 6px;
+  letter-spacing: 1px;
 }
 
 .ballnum {
   font-size: 17px;
-  margin-top: 14px;
+  margin-top: 10px;
   letter-spacing: 1px;
 }
 
 #hud-dots {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .dot {
@@ -109,6 +146,7 @@ body {
   margin: 0 7px;
   background: #241a3d;
   border: 1px solid #3b2a6b;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .dot.on {
@@ -118,21 +156,26 @@ body {
 }
 
 #hud-lanes {
-  margin-top: 10px;
+  margin-top: 8px;
+}
+
+#hud-astlanes {
+  margin-top: 8px;
 }
 
 .lane {
   display: inline-block;
-  width: 34px;
-  height: 34px;
-  line-height: 34px;
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
   border-radius: 50%;
   margin: 0 5px;
   background: #241a3d;
   border: 2px solid #3b2a6b;
   color: #8a7fd0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: bold;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .lane.lit {
@@ -142,6 +185,17 @@ body {
   box-shadow: 0 0 16px rgba(34, 211, 238, 0.9);
 }
 
+.lane.ast {
+  color: #6fae8e;
+}
+
+.lane.ast.lit {
+  background: #34d399;
+  border-color: #d8f7e8;
+  color: #06281a;
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.9);
+}
+
 .hint {
   color: #9fb8c8;
   font-size: 13px;
@@ -149,16 +203,17 @@ body {
 }
 
 #hud-nova {
-  width: 68px;
-  height: 68px;
-  line-height: 68px;
+  width: 56px;
+  height: 56px;
+  line-height: 56px;
   border-radius: 50%;
-  margin: 12px auto 0;
+  margin: 8px auto 0;
   background: #241a3d;
   border: 3px solid #3b2a6b;
   color: #22d3ee;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: bold;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 #hud-nova.armed {
@@ -166,21 +221,78 @@ body {
   border-color: #ffd3e8;
   color: #fff;
   box-shadow: 0 0 24px rgba(255, 46, 136, 0.9);
-  animation: pulse 0.9s infinite alternate;
+  /* Heartbeat on transform only (composite-only): the old pulse animated
+     box-shadow every frame, which repaints. The glow stays static. */
+  animation: novaPulse 0.9s var(--ease-in-out) infinite alternate;
 }
 
-@keyframes pulse {
-  from { box-shadow: 0 0 14px rgba(255, 46, 136, 0.6); }
-  to { box-shadow: 0 0 30px rgba(255, 46, 136, 1); }
+#hud-modes {
+  margin-top: 8px;
+  text-align: left;
+  padding: 0 18px;
+}
+
+.mode-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #9fb8c8;
+  margin: 5px 0;
+  transition: color 200ms var(--ease-out);
+}
+
+.mode-row .pips {
+  color: #22d3ee;
+  letter-spacing: 2px;
+}
+
+.mode-row.done {
+  color: #ffe9a8;
+}
+
+.mode-row.done .pips {
+  color: #ffb020;
+}
+
+#hud-kickback {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: #6b5a8a;
+}
+
+#hud-kickback.armed {
+  color: #ffb020;
+  text-shadow: 0 0 12px rgba(255, 176, 32, 0.8);
+}
+
+#hud-status {
+  margin-top: 10px;
+  text-align: left;
+  padding: 0 6px;
+}
+
+.status {
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: #9fb8c8;
+  margin: 7px 0;
+}
+
+@keyframes novaPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
 }
 
 .keys {
   text-align: left;
-  margin-top: 24px;
+  margin-top: 16px;
 }
 
 .keys div {
-  margin: 13px 0;
+  margin: 9px 0;
   font-size: 15px;
 }
 
@@ -194,14 +306,14 @@ body {
 .advice {
   color: #c9b8ff;
   font-size: 15px;
-  margin-top: 30px;
+  margin-top: 18px;
 }
 
 .multiball {
   color: #ff2e88;
   font-size: 21px;
   font-weight: bold;
-  margin-top: 26px;
+  margin-top: 16px;
   text-shadow: 0 0 12px rgba(255, 46, 136, 0.7);
 }
 
@@ -209,7 +321,7 @@ body {
   color: #22d3ee;
   font-size: 19px;
   font-weight: bold;
-  margin-top: 26px;
+  margin-top: 16px;
   text-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
 }
 
@@ -287,7 +399,39 @@ canvas#game {
   background: rgba(4, 1, 13, 0.82);
   text-align: center;
   z-index: 5;
+  cursor: pointer;
 }
+
+/* Title entrance: one entrance per container — the overlay itself does
+   NOT animate; its children stagger in with shrinking gaps (non-uniform,
+   total under ~460ms). First-run moment only, so it gets the delight
+   budget; gameplay overlays stay instant. */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#overlay-title > * { animation: riseIn 250ms var(--ease-out) both; }
+#overlay-title > *:nth-child(1) { animation-delay: 0ms; }
+#overlay-title > *:nth-child(2) { animation-delay: 40ms; }
+#overlay-title > *:nth-child(3) { animation-delay: 75ms; }
+#overlay-title > *:nth-child(4) { animation-delay: 105ms; }
+#overlay-title > *:nth-child(5) { animation-delay: 130ms; }
+#overlay-title > *:nth-child(6) { animation-delay: 155ms; }
+#overlay-title > *:nth-child(7) { animation-delay: 175ms; }
+#overlay-title > *:nth-child(8) { animation-delay: 195ms; }
+#overlay-title > *:nth-child(9) { animation-delay: 210ms; }
+/* The PRESS line keeps its blink, starting after its entrance lands. */
+#overlay-title > .press {
+  animation: riseIn 250ms var(--ease-out) 175ms both, blink 1.4s 450ms infinite;
+}
+
+/* Game over: single entrance on the container (no child stagger — one
+   entrance per container). Paused stays instant: it is a keyboard toggle. */
+@keyframes overlayIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+#overlay-gameover { animation: overlayIn 200ms var(--ease-out) both; }
 
 .overlay p {
   font-size: 18px;
@@ -330,6 +474,14 @@ canvas#game {
   margin-top: 22px;
   text-shadow: 0 0 14px rgba(255, 233, 168, 0.7);
   animation: blink 1.4s infinite;
+  transition: transform 160ms var(--ease-out);
+}
+
+/* Press feedback: the clickable overlays confirm the press. Flippers get
+   no press animation — keyboard/mouse gameplay, 100+ presses a game. */
+#overlay-title:active .press,
+#overlay-gameover:active .press {
+  transform: scale(0.97);
 }
 
 @keyframes blink {
@@ -370,4 +522,17 @@ canvas#game {
   font-size: 44px;
   font-weight: bold;
   text-shadow: 0 0 20px rgba(34, 211, 238, 0.8);
+}
+
+/* Reduced motion: drop the movement, keep opacity/color state changes
+   that aid comprehension. The 3D scene freezes its ambient motion too
+   (render.js checks the same media query); ball and flippers are
+   gameplay, so they keep moving. */
+@media (prefers-reduced-motion: reduce) {
+  #overlay-title > *,
+  #overlay-gameover,
+  .press,
+  #hud-nova.armed {
+    animation: none !important;
+  }
 }

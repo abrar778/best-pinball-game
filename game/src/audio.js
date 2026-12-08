@@ -105,6 +105,30 @@ export function makeAudio() {
       tone({ type: 'sawtooth', from: 240, to: 1600, dur: 0.3, vol: 0.12 });
       tone({ type: 'sine', from: 1800, to: 2600, dur: 0.28, vol: 0.1, when: 0.05 });
     },
+    comet() {
+      // The comet loop: a quick whoosh down the rail, tail first.
+      tone({ type: 'sawtooth', from: 900, to: 2400, dur: 0.22, vol: 0.13 });
+      noise({ dur: 0.18, vol: 0.08, freq: 3200, when: 0.02 });
+    },
+    core() {
+      // The Nebula Core answers: a deep resonant hum that rises a step.
+      tone({ type: 'sine', from: 180, to: 360, dur: 0.22, vol: 0.22 });
+      tone({ type: 'triangle', from: 720, to: 1080, dur: 0.18, vol: 0.12, when: 0.05 });
+    },
+    supernova() {
+      // The supernova: a bright blast, low boom under a rising choir.
+      noise({ dur: 0.6, vol: 0.16, freq: 900 });
+      [392, 523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.3, vol: 0.18, when: 0.1 + i * 0.06 }));
+      tone({ type: 'sine', from: 120, to: 40, dur: 0.55, vol: 0.2 });
+    },
+    spinner() {
+      // The spinner's tick: a short bright click, higher each spin.
+      tone({ type: 'square', from: 1900, to: 1500, dur: 0.04, vol: 0.1 });
+    },
+    mode() {
+      // A mode completes: a four-note cosmic chime.
+      [784, 988, 1175, 1568].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.2, vol: 0.2, when: i * 0.08 }));
+    },
     jackpot() {
       // The nova fanfare: a rising cosmic arpeggio and a star shower.
       [523, 659, 784, 1047, 1319, 1568].forEach((f, i) =>

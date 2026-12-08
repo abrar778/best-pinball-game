@@ -1,12 +1,18 @@
 // Nebula Rush — Cosmic Pinball, the make.fun entry for
 // "Make the best pinball game" (competition best-pinball-game-20261208-1600).
 //
-// A 3D space pinball table — planet bumpers, a wormhole ramp arcing over
-// the table, a black-hole drain — played in a desktop browser from static
-// files, no network, all original art and synthesized sound. The 3D is
-// real: Three.js r128, vendored as game/vendor/three.min.js, renders the
-// tilted table in perspective with lighting, shadows and a comet trail,
-// while the physics stays a reliable 2D plane underneath.
+// A 3D space pinball table — five planet bumpers, a Nebula Core orrery
+// with orbiting moons, a wormhole ramp and a comet loop, a spinner, S-O-L
+// and A-S-T rollover lanes, I-O-N drop targets, a black-hole drain, four
+// modes and a kickback — played in a desktop browser from static files,
+// no network, all original art and synthesized sound. The 3D is real:
+// Three.js r128, vendored as game/vendor/three.min.js, renders the tilted
+// table in perspective with lighting, shadows and a comet trail, while
+// the physics stays a reliable 2D plane underneath. Motion follows Emil
+// Kowalski's rules: ease-out entrances from scale(0.95) never scale(0),
+// springy bumper swells, a choreographed jackpot fanfare, press states,
+// transform/opacity only so the game holds 60fps, and reduced-motion
+// support throughout.
 //
 // This program is the hand-in. It copies the game and the screenshots from
 // beside this file into the output directory and writes the dossier there,
