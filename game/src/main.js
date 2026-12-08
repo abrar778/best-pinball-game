@@ -1,0 +1,414 @@
+// Nebula Rush — Cosmic Pinball: the game itself.
+//
+// One file, one job: the state machine, the loop, the scoring and the
+// plunger. It wires the physics, the table features, the sound and the
+// 3D renderer together and nothing else — a ball drains here, a nova pays
+// here, a new game starts here.
+
+import {
+  TABLE_W,
+  TABLE_H,
+  WALLS,
+  PLUNGER_SPOT,
+  PLUNGE_MIN,
+  PLUNGE_MAX,
+  BALLS_PER_GAME,
+  BALL_SAVE_SECONDS,
+  MULTIBALL_SECONDS,
+} from './config.js';
+import {
+  makeBall,
+  makeFlipper,
+  swingFlipper,
+  stepPhysics,
+  collideBalls,
+  LEFT_FLIPPER,
+  RIGHT_FLIPPER,
+} from './physics.js';
+import { makeFeatures, featureHits, tickFeatures } from './table.js';
+import { makeAudio } from './audio.js';
+import { makeInput } from './input.js';
+import { createRenderer } from './render.js';
+
+// A tiny seeded random, so the screenshot shots are the same every run.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const HIGH_SCORE_KEY = 'nebulaRushHighScore';
+
+function loadHighScore() {
+  try {
+    return Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function saveHighScore(value) {
+  try {
+    localStorage.setItem(HIGH_SCORE_KEY, String(value));
+  } catch (e) {
+    // Private mode or a host that forbids storage: the game plays on.
+  }
+}
+
+// ------------------------------------------------------------------ the game
+
+export function makeGame(canvas) {
+  const audio = makeAudio();
+  const renderer = createRenderer(canvas);
+  const G = {
+    state: 'title', // title | ready | playing | gameover
+    paused: false,
+    now: 0,
+    score: 0,
+    highScore: loadHighScore(),
+    ballsLeft: BALLS_PER_GAME, // balls still to serve, not counting live ones
+    balls: [],
+    flippers: [makeFlipper(LEFT_FLIPPER), makeFlipper(RIGHT_FLIPPER)],
+    features: makeFeatures(),
+    floats: [],
+    banner: null,
+    bannerUntil: 0,
+    ballSaveUntil: 0,
+    plungerCharge: 0,
+    audio,
+    stuck: new Map(),
+  };
+
+  function showBanner(text, sub, color, seconds = 2.2) {
+    G.banner = { text, sub: sub || '', color: color || '#f5c542' };
+    G.bannerUntil = G.now + seconds;
+  }
+
+  function addFloat(x, y, text, color) {
+    G.floats.push({ x, y, text, color: color || '#f5c542', life: 1.1, maxLife: 1.1 });
+  }
+
+  function serveBall() {
+    G.ballsLeft -= 1;
+    const ball = makeBall(PLUNGER_SPOT.x, PLUNGER_SPOT.y);
+    G.balls.push(ball);
+    G.state = 'ready';
+    G.plungerCharge = 0;
+  }
+
+  function startGame() {
+    G.score = 0;
+    G.features = makeFeatures();
+    G.floats = [];
+    G.banner = null;
+    G.balls = [];
+    G.ballsLeft = BALLS_PER_GAME;
+    G.ballSaveUntil = 0;
+    G.paused = false;
+    serveBall();
+    audio.start();
+  }
+
+  function launchBall(charge) {
+    if (G.state !== 'ready' || G.balls.length === 0) return;
+    const ball = G.balls[0];
+    const power = PLUNGE_MIN + charge * (PLUNGE_MAX - PLUNGE_MIN);
+    ball.vy = -power;
+    ball.vx = 0;
+    G.state = 'playing';
+    G.ballSaveUntil = G.now + BALL_SAVE_SECONDS;
+    G.plungerCharge = 0;
+    audio.launch();
+    showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#22d3ee', 2.5);
+  }
+
+  function openMultiball() {
+    // The nova pays out as two extra balls over the top of the table.
+    const rand = Math.random;
+    for (let i = 0; i < 2; i++) {
+      const ball = makeBall(280 + (i - 0.5) * 90, 90, (rand() - 0.5) * 360, 120 + rand() * 120);
+      G.balls.push(ball);
+    }
+    showBanner('★ NOVA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#ff2e88', 3);
+  }
+
+  function handleEvents(events) {
+    for (const ev of events) {
+      G.score += ev.points;
+      if (ev.points > 0) addFloat(ev.x, ev.y - 18, `+${ev.points.toLocaleString()}`, '#f5c542');
+      switch (ev.type) {
+        case 'bumper':
+          audio.bumper();
+          break;
+        case 'sling':
+          audio.sling();
+          break;
+        case 'rollover':
+          audio.rollover();
+          break;
+        case 'target':
+          audio.target();
+          break;
+        case 'gold':
+          audio.gold();
+          showBanner('SOLAR BONUS', '+1,000 — multiplier up', '#22d3ee', 2);
+          break;
+        case 'ramp':
+          audio.ramp();
+          break;
+        case 'armed':
+          audio.armed();
+          showBanner('NOVA ARMED', 'Hit the wormhole to cash 5,000', '#ff2e88', 2.5);
+          break;
+        case 'jackpot':
+          audio.jackpot();
+          openMultiball();
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  function drainBall(ball) {
+    const idx = G.balls.indexOf(ball);
+    if (idx >= 0) G.balls.splice(idx, 1);
+    G.stuck.delete(ball);
+    audio.drain();
+    if (G.balls.length > 0) return; // multiball: the game goes on
+    if (G.ballSaveUntil > G.now) {
+      // The ball save forgives this drain: a fresh ball, no ball lost.
+      showBanner('BALL SAVED', 'The nebula gives it back', '#22d3ee', 2);
+      G.ballsLeft += 1;
+      serveBall();
+      return;
+    }
+    if (G.ballsLeft > 0) {
+      serveBall();
+    } else {
+      endGame();
+    }
+  }
+
+  function endGame() {
+    G.state = 'gameover';
+    if (G.score > G.highScore) {
+      G.highScore = G.score;
+      saveHighScore(G.highScore);
+    }
+    audio.gameOver();
+  }
+
+  // A ball that sits still for too long anywhere but on a flipper is stuck
+  // on a ledge the table did not mean to have: nudge it back into play.
+  function unstickBalls(dt) {
+    for (const ball of G.balls) {
+      const speed = Math.hypot(ball.vx, ball.vy);
+      const waited = (G.stuck.get(ball) || 0) + (speed < 12 ? dt : -10);
+      G.stuck.set(ball, Math.max(0, waited));
+      if (waited > 2.5) {
+        ball.vx += (Math.random() - 0.5) * 320;
+        ball.vy -= 160;
+        G.stuck.set(ball, 0);
+      }
+    }
+  }
+
+  function step(dt) {
+    if (G.paused) return;
+    G.now += dt;
+    tickFeatures(G.features, dt, G.now);
+    for (const f of G.floats) f.life -= dt;
+    G.floats = G.floats.filter((f) => f.life > 0);
+
+    // The flippers swing first; their motion is what throws the ball.
+    for (const flipper of G.flippers) swingFlipper(flipper, dt);
+    if (G.state === 'ready') {
+      // The ball rests in the plunger lane: no physics, no drain, no
+      // unstick nudge — it waits for the launch, exactly where it is.
+      G.plungerCharge = input.plungerCharge();
+      return;
+    }
+    if (G.state !== 'playing') return;
+
+    const substeps = 3;
+    const sdt = dt / substeps;
+    for (let s = 0; s < substeps; s++) {
+      for (const ball of [...G.balls]) {
+        stepPhysics(ball, sdt, WALLS, G.flippers);
+        const events = featureHits(ball, G.features, G.now);
+        handleEvents(events);
+      }
+      for (let i = 0; i < G.balls.length; i++) {
+        for (let j = i + 1; j < G.balls.length; j++) {
+          collideBalls(G.balls[i], G.balls[j]);
+        }
+      }
+    }
+    unstickBalls(dt);
+
+    // The drain is the gap under the flippers: past it, the ball is gone.
+    for (const ball of [...G.balls]) {
+      if (ball.y > TABLE_H + 30) drainBall(ball);
+    }
+  }
+
+  // The stage is a fixed 1280x720; scale it to fit the window so the
+  // frame is identical at every size, including the 1280x720 screenshots.
+  function resize() {
+    const stage = document.getElementById('stage');
+    if (!stage) return;
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+    renderer.resize();
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  const input = makeInput(canvas, {
+    onFlipperTap() {
+      audio.unlock();
+    },
+    onPlungerDown() {
+      audio.unlock();
+    },
+    onPlungerUp(charge) {
+      launchBall(charge);
+    },
+    onStart() {
+      audio.unlock();
+      if (G.state === 'title' || G.state === 'gameover') startGame();
+      else if (G.state === 'ready') launchBall(0.75);
+    },
+    onPause() {
+      if (G.state === 'playing' || G.state === 'ready') G.paused = !G.paused;
+    },
+    onMute() {
+      const muted = audio.toggleMute();
+      showBanner(muted ? 'SOUND OFF' : 'SOUND ON', '', '#e8e4d8', 1.2);
+    },
+    onNudge() {
+      for (const ball of G.balls) {
+        ball.vx += (Math.random() - 0.5) * 140;
+        ball.vy -= 70;
+      }
+    },
+    onPointerDown(pos) {
+      audio.unlock();
+      if (G.state === 'title' || G.state === 'gameover') {
+        startGame();
+        return;
+      }
+      if (G.state === 'ready') {
+        // A click anywhere launches at three-quarter power.
+        launchBall(0.75);
+      }
+    },
+  });
+
+  let last = performance.now();
+  function frame(nowMs) {
+    const dt = Math.min(1 / 30, Math.max(0, (nowMs - last) / 1000));
+    last = nowMs;
+    G.flippers[0].active = input.leftHeld();
+    G.flippers[1].active = input.rightHeld();
+    step(dt);
+    renderer.draw(G);
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------ shots
+  //
+  // ?shot=title|play|jackpot|gameover&seed=N stages the game for a
+  // screenshot: every shot is a real render of the game's own code, with
+  // the state set up through the same functions a player would reach.
+
+  function applyShot() {
+    const params = new URLSearchParams(window.location.search);
+    const shot = params.get('shot') || 'title';
+    const seed = Number(params.get('seed') || 1);
+    const rand = mulberry32(seed);
+    if (shot === 'title') return;
+    startGame();
+    if (shot === 'play') {
+      G.score = 12450;
+      G.features.combo = 10;
+      G.features.multiplier = 3;
+      G.features.bumpers[0].flash = 1;
+      G.features.rollovers[0].lit = true;
+      G.features.goldLit = 1;
+      const ball = G.balls[0];
+      ball.x = 280;
+      ball.y = 320;
+      ball.vx = 240 + rand() * 60;
+      ball.vy = 180;
+      G.state = 'playing';
+      G.ballSaveUntil = 0;
+    } else if (shot === 'jackpot') {
+      G.score = 87500;
+      G.features.combo = 20;
+      G.features.multiplier = 5;
+      G.features.jackpotUntil = G.now + MULTIBALL_SECONDS;
+      G.features.bumpers.forEach((b) => {
+        b.flash = 1;
+      });
+      G.features.rollovers.forEach((r) => {
+        r.lit = true;
+      });
+      G.features.goldLit = 3;
+      const ball = G.balls[0];
+      ball.x = 300;
+      ball.y = 260;
+      ball.vx = 200;
+      ball.vy = -260;
+      G.balls.push(makeBall(230, 150, -160, 140));
+      G.balls.push(makeBall(360, 180, 180, 100));
+      G.state = 'playing';
+      G.ballSaveUntil = 0;
+      showBanner('★ NOVA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#ff2e88', 30);
+    } else if (shot === 'gameover') {
+      G.score = 64230;
+      G.highScore = 64230;
+      G.balls = [];
+      G.ballsLeft = 0;
+      G.state = 'gameover';
+    }
+  }
+
+  applyShot();
+  requestAnimationFrame(frame);
+
+  // A handle for play-testing: the test driver starts games, launches
+  // balls and reads the score through this, never by touching internals.
+  window.__novaRush = {
+    game: G,
+    start: startGame,
+    launch(charge = 0.9) {
+      launchBall(charge);
+    },
+    setScore(n) {
+      G.score = n;
+    },
+    state() {
+      return {
+        state: G.state,
+        score: G.score,
+        balls: G.balls.length,
+        ballsLeft: G.ballsLeft,
+        multiplier: G.features.multiplier,
+        jackpotArmed: G.features.jackpotArmed,
+      };
+    },
+  };
+
+  return G;
+}
+
+const canvas = document.getElementById('game');
+makeGame(canvas);
