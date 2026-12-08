@@ -21,7 +21,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #070312;
+  background: radial-gradient(1200px 700px at 50% 28%, #150b2e 0%, #070312 70%);
 }
 
 #stage {
@@ -52,7 +52,7 @@ body {
   height: 684px;
   box-sizing: border-box;
   padding: 14px 18px;
-  background: #0d0716;
+  background: linear-gradient(180deg, #160d29 0%, #0d0716 45%, #0a0512 100%);
   border: 2px solid #5b1a1a;
   text-align: center;
   flex: none;

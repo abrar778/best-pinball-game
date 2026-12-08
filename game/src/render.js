@@ -211,6 +211,184 @@ function makeGlowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+// The sky behind the table: a dusk gradient with nebula clouds in
+// ranger colours and a faint distant skyline along the bottom, drawn
+// once on a canvas. It replaces the flat background colour, so the
+// corners around the table are never empty dark.
+function makeSkyTexture() {
+  const w = 1024;
+  const h = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const base = ctx.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, '#070313');
+  base.addColorStop(0.45, '#150b31');
+  base.addColorStop(0.72, '#2a1247');
+  base.addColorStop(0.88, '#57204a');
+  base.addColorStop(1, '#7a2f3c');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  // Nebula clouds: soft radial blobs, low alpha, ranger colours.
+  const clouds = [
+    [180, 200, 260, 'rgba(229, 57, 53, 0.16)'],
+    [760, 150, 300, 'rgba(30, 136, 229, 0.15)'],
+    [520, 420, 320, 'rgba(139, 92, 246, 0.16)'],
+    [140, 560, 240, 'rgba(255, 176, 32, 0.10)'],
+    [880, 620, 260, 'rgba(236, 64, 122, 0.12)'],
+    [420, 760, 280, 'rgba(253, 216, 53, 0.07)'],
+  ];
+  for (const [cx, cy, r, color] of clouds) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  // Faint baked stars, so the sky is never empty even before the 3D
+  // starfield draws.
+  let seed = 13579;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * w;
+    const y = rand() * h * 0.75;
+    const r = rand() * 1.4 + 0.4;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.5})`;
+    ctx.fill();
+  }
+  // A faint distant skyline along the bottom edge: the city far below.
+  let tx = 0;
+  while (tx < w) {
+    const tw = 40 + rand() * 60;
+    const th = 40 + rand() * 90;
+    ctx.fillStyle = '#06030f';
+    ctx.fillRect(tx, h - th, tw, th);
+    if (th > 90) {
+      ctx.fillStyle = '#ff5252';
+      ctx.fillRect(tx + tw / 2 - 2, h - th - 5, 4, 5);
+    }
+    tx += tw + 6;
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// A ringed planet for the upper-left sky: banded violet disc, gold ring,
+// soft halo. Painted once, used as a sprite.
+function makePlanetTexture() {
+  const s = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+  const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 120);
+  halo.addColorStop(0, 'rgba(167, 139, 250, 0.35)');
+  halo.addColorStop(1, 'rgba(167, 139, 250, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, s, s);
+  // Ring, back half first (behind the disc).
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.42);
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.55)';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 104, 26, 0, Math.PI, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  // Banded disc, clipped to a circle.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+  ctx.clip();
+  const disc = ctx.createLinearGradient(0, cy - 62, 0, cy + 62);
+  disc.addColorStop(0, '#a594e0');
+  disc.addColorStop(0.35, '#6d5fb8');
+  disc.addColorStop(0.6, '#c9b8f0');
+  disc.addColorStop(0.8, '#5d4f9e');
+  disc.addColorStop(1, '#4a3d85');
+  ctx.fillStyle = disc;
+  ctx.fillRect(cx - 62, cy - 62, 124, 124);
+  ctx.fillStyle = 'rgba(40, 28, 80, 0.35)';
+  ctx.fillRect(cx - 62, cy - 18, 124, 7);
+  ctx.fillRect(cx - 62, cy + 12, 124, 5);
+  ctx.restore();
+  // Ring, front half (over the disc).
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.42);
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.7)';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 104, 26, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.3)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 112, 30, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.restore();
+  return new THREE.CanvasTexture(canvas);
+}
+
+// A meteor streak: bright head fading to a transparent tail, soft edges.
+function makeStreakTexture() {
+  const w = 128;
+  const h = 16;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.75, 'rgba(255, 244, 214, 0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0.95)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const v = ctx.createLinearGradient(0, 0, 0, h);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(0.5, 'rgba(0,0,0,1)');
+  v.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+  return new THREE.CanvasTexture(canvas);
+}
+
+// A signal beam: bright at the base, fading to nothing at the top,
+// soft on the sides.
+function makeBeamTexture() {
+  const w = 64;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, h, 0, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.28)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const v = ctx.createLinearGradient(0, 0, w, 0);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(0.5, 'rgba(0,0,0,1)');
+  v.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+  return new THREE.CanvasTexture(canvas);
+}
+
 // ------------------------------------------------------------------ renderer
 
 export function createRenderer(canvas) {
@@ -223,7 +401,7 @@ export function createRenderer(canvas) {
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x070312);
+  scene.background = new THREE.Color(0x0b0620);
 
   const camera = new THREE.PerspectiveCamera(40, 680 / 684, 1, 6000);
   camera.position.set(0, 520, 700);
@@ -256,11 +434,32 @@ export function createRenderer(canvas) {
   scene.add(fillLight);
 
   // ---------------------------------------------------------- backdrop
-  // A starfield of points, two distant towers and a dusk glow behind the
-  // table: the city the machine defends.
+  // A living dusk sky behind the table — gradient sky plane with nebula
+  // clouds, a ringed planet in the upper left, three twinkling star
+  // layers, a row of distant towers, two sweeping ranger signal beams
+  // and an occasional meteor. The city the machine defends, so the
+  // frame around the table is never empty dark.
+  const sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(4600, 2400),
+    new THREE.MeshBasicMaterial({ map: makeSkyTexture(), depthWrite: false }),
+  );
+  sky.position.set(0, 550, -1750);
+  scene.add(sky);
+
+  const planet = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: makePlanetTexture(), transparent: true, opacity: 0.95, depthWrite: false }),
+  );
+  planet.scale.set(420, 420, 1);
+  // Low in the upper-left sky, inside the camera's visible band: the
+  // camera looks down steeply, so a high planet would sit above the
+  // frame and never be seen.
+  planet.position.set(-700, -350, -1600);
+  scene.add(planet);
+
+  // Three star layers (far/mid/near): denser than the old single field,
+  // each twinkling at its own rate; the near layer drifts almost
+  // imperceptibly for parallax.
   const starCount = 900;
-  const starPos = new Float32Array(starCount * 3);
-  const starCol = new Float32Array(starCount * 3);
   let starSeed = 987654321;
   const srand = () => {
     starSeed = (starSeed * 1664525 + 1013904223) >>> 0;
@@ -272,25 +471,32 @@ export function createRenderer(canvas) {
     [1, 0.75, 0.85],
     [1, 0.85, 0.6],
   ];
-  for (let i = 0; i < starCount; i++) {
-    starPos[i * 3] = (srand() - 0.5) * 3200;
-    starPos[i * 3 + 1] = -200 + srand() * 1500;
-    starPos[i * 3 + 2] = -1600 + srand() * 1900;
-    const tint = starTint[Math.floor(srand() * starTint.length)];
-    const bright = 0.5 + srand() * 0.5;
-    starCol[i * 3] = tint[0] * bright;
-    starCol[i * 3 + 1] = tint[1] * bright;
-    starCol[i * 3 + 2] = tint[2] * bright;
+  function starLayer(count, size, baseOpacity) {
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (srand() - 0.5) * 3200;
+      pos[i * 3 + 1] = -200 + srand() * 1500;
+      pos[i * 3 + 2] = -1600 + srand() * 1900;
+      const tint = starTint[Math.floor(srand() * starTint.length)];
+      const bright = 0.5 + srand() * 0.5;
+      col[i * 3] = tint[0] * bright;
+      col[i * 3 + 1] = tint[1] * bright;
+      col[i * 3 + 2] = tint[2] * bright;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: baseOpacity, depthWrite: false });
+    const points = new THREE.Points(geo, mat);
+    scene.add(points);
+    return { points, mat, base: baseOpacity };
   }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
-  scene.add(
-    new THREE.Points(
-      starGeo,
-      new THREE.PointsMaterial({ size: 2.4, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.95, depthWrite: false }),
-    ),
-  );
+  const starLayers = [
+    { ...starLayer(800, 1.8, 0.7), speed: 0.7, phase: 0 },
+    { ...starLayer(500, 2.6, 0.9), speed: 1.1, phase: 2.1 },
+    { ...starLayer(220, 3.8, 1.0), speed: 1.6, phase: 4.2 },
+  ];
 
   const dusk = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -300,6 +506,7 @@ export function createRenderer(canvas) {
   scene.add(dusk);
 
   // Distant towers: dark slabs with lit windows and a red beacon.
+  // Windows use the seeded RNG, so the skyline is the same every run.
   function distantTower(x, y, z, wdt, hgt, dep) {
     const group = new THREE.Group();
     const tower = new THREE.Mesh(
@@ -318,15 +525,55 @@ export function createRenderer(canvas) {
         new THREE.PlaneGeometry(10, 12),
         new THREE.MeshBasicMaterial({ color: 0xffd54f }),
       );
-      win.position.set((Math.random() - 0.5) * (wdt - 20), (Math.random() - 0.5) * (hgt - 40), dep / 2 + 1);
+      win.position.set((srand() - 0.5) * (wdt - 20), (srand() - 0.5) * (hgt - 40), dep / 2 + 1);
       group.add(win);
     }
     group.position.set(x, y, z);
     scene.add(group);
     return group;
   }
+  distantTower(-1150, 260, -1250, 150, 520, 140);
   distantTower(-780, 300, -1100, 130, 620, 130);
+  distantTower(-420, 240, -1400, 110, 480, 120);
+  distantTower(430, 260, -1350, 120, 540, 120);
   distantTower(760, 340, -1300, 110, 700, 110);
+  distantTower(1120, 280, -1200, 140, 580, 130);
+
+  // Ranger signal beams: two searchlights sweeping the sky from the
+  // city below, gold and red. Pivot at the base so they sweep.
+  const beamTex = makeBeamTexture();
+  function signalBeam(color, x, z, phase, baseRot) {
+    const geo = new THREE.PlaneGeometry(90, 1200);
+    geo.translate(0, 600, 0);
+    const mat = new THREE.MeshBasicMaterial({ map: beamTex, color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    // Base below the table's far edge, so the beam rises out of the
+    // city behind the table and into the visible sky band.
+    mesh.position.set(x, -500, z);
+    scene.add(mesh);
+    return { mesh, phase, base: baseRot };
+  }
+  const beams = [
+    signalBeam(0xffb020, -520, -1200, 0, -0.25),
+    signalBeam(0xe53935, 540, -1250, 2.4, 0.25),
+  ];
+
+  // One meteor at a time: a streak crossing the sky every ~13 s, its
+  // start and direction picked from a seeded list by cycle.
+  const meteorMat = new THREE.MeshBasicMaterial({ map: makeStreakTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const meteor = new THREE.Mesh(new THREE.PlaneGeometry(150, 5), meteorMat);
+  meteor.position.set(0, 1200, -1400);
+  scene.add(meteor);
+  const meteorStarts = [];
+  for (let i = 0; i < 6; i++) {
+    const mag = 0.35 + srand() * 0.35;
+    meteorStarts.push({
+      x: -900 + srand() * 1800,
+      y: 900 + srand() * 500,
+      angle: srand() < 0.5 ? -mag : Math.PI + mag,
+      speed: 1100 + srand() * 500,
+    });
+  }
 
   // ---------------------------------------------------------- the table
   const table = new THREE.Group();
@@ -968,6 +1215,33 @@ export function createRenderer(canvas) {
     // The villain pit's sparks orbit, the portals breathe (frozen under
     // reduced motion — the flash feedback below still plays).
     if (!REDUCED) pitGroup.rotation.y += dt * 0.6;
+    // The sky lives: star layers twinkle, the near stars drift almost
+    // imperceptibly, signal beams sweep, and a meteor crosses every
+    // ~13 s. Transform/opacity only; frozen under reduced motion.
+    for (const layer of starLayers) {
+      layer.mat.opacity = REDUCED ? layer.base : layer.base + 0.12 * Math.sin(G.now * layer.speed + layer.phase);
+    }
+    if (!REDUCED) starLayers[2].points.rotation.y += dt * 0.002;
+    for (const beam of beams) {
+      beam.mesh.rotation.z = beam.base + (REDUCED ? 0 : 0.18 * Math.sin(G.now * 0.12 + beam.phase));
+    }
+    if (REDUCED) {
+      meteorMat.opacity = 0;
+    } else {
+      const period = 13;
+      const tInCycle = (G.now + 7) % period;
+      if (tInCycle < 1.4) {
+        const cycle = Math.floor((G.now + 7) / period);
+        const m = meteorStarts[cycle % meteorStarts.length];
+        const p = tInCycle / 1.4;
+        const dist = m.speed * tInCycle;
+        meteor.position.set(m.x + Math.cos(m.angle) * dist, m.y + Math.sin(m.angle) * dist, -1400);
+        meteor.rotation.z = m.angle;
+        meteorMat.opacity = 0.9 * Math.sin(p * Math.PI);
+      } else {
+        meteorMat.opacity = 0;
+      }
+    }
     const pulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3) * 0.04) + G.features.mechaRampFlash * 0.16;
     portal.scale.set(pulse, pulse, 1);
     portalMat.emissiveIntensity = 0.8 + G.features.mechaRampFlash * 2;
