@@ -5,7 +5,7 @@
 // balls are free, the clock ends the game). Pure functions only, no DOM
 // and no game state: the game calls them, and the Node tests prove them.
 
-import { BUY_BALL_COST, BUY_BALL_MAX, TIME_RUSH_SECONDS } from './config.js';
+import { BUY_BALL_COST, BUY_BALL_MAX, TIME_RUSH_SECONDS, SKILL_ZONE_MIN, SKILL_ZONE_MAX, SKILL_SHOT_SCORE } from './config.js';
 
 export const MODES = {
   NORMAL: 'normal',
@@ -42,6 +42,18 @@ export function canBuyBall(mode, state, paused, score, boughtBalls) {
 export function drainOutcome(mode, timeLeft) {
   if (mode === MODES.TIME && timeLeft > 0) return 'reserve';
   return 'spent';
+}
+
+// SKILL SHOT: a plunger launch held in the gold zone (0.60..0.80
+// charge) pays 2,500. A weak launch or a wild full-power launch pays
+// nothing — only a measured launch earns it. Pure, so the Node tests
+// prove the zone's edges.
+export function skillShot(charge) {
+  if (typeof charge !== 'number' || !Number.isFinite(charge)) return { ok: false, points: 0 };
+  if (charge >= SKILL_ZONE_MIN && charge <= SKILL_ZONE_MAX) {
+    return { ok: true, points: SKILL_SHOT_SCORE };
+  }
+  return { ok: false, points: 0 };
 }
 
 export { TIME_RUSH_SECONDS };

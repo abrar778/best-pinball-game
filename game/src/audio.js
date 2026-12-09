@@ -146,6 +146,27 @@ export function makeAudio() {
       noise({ dur: 0.5, vol: 0.1, freq: 6000, when: 0.2 });
       tone({ type: 'sine', from: 2093, to: 3136, dur: 0.4, vol: 0.14, when: 0.48 });
     },
+    skillShot() {
+      // A perfect launch: two bright pings, high and higher, with a
+      // gold shimmer behind them.
+      tone({ type: 'triangle', from: 1568, dur: 0.14, vol: 0.2 });
+      tone({ type: 'triangle', from: 2093, dur: 0.2, vol: 0.2, when: 0.07 });
+      noise({ dur: 0.25, vol: 0.06, freq: 7000, when: 0.05 });
+    },
+    extraBall() {
+      // An extra ball earned: a warm coin arpeggio, low to high.
+      [784, 988, 1175, 1568].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.16, vol: 0.2, when: i * 0.06 }));
+    },
+    grandRoyale() {
+      // GRAND ROYALE: the longest fanfare in the hall — a full rising
+      // run, a shower, and a low boom underneath.
+      [392, 523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) =>
+        tone({ type: 'triangle', from: f, dur: 0.26, vol: 0.22, when: i * 0.09 }),
+      );
+      noise({ dur: 0.7, vol: 0.12, freq: 6000, when: 0.25 });
+      tone({ type: 'sine', from: 140, to: 40, dur: 0.8, vol: 0.22 });
+      tone({ type: 'sine', from: 2093, to: 3136, dur: 0.5, vol: 0.14, when: 0.72 });
+    },
     mechaArmed() {
       // A two-tone alert: the mecha jackpot is armed.
       tone({ type: 'square', from: 660, to: 660, dur: 0.09, vol: 0.16 });

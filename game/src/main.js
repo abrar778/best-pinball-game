@@ -15,13 +15,14 @@ import {
   BALLS_PER_GAME,
   BUY_BALL_COST,
   BUY_BALL_MAX,
+  EXTRA_BALL_MAX,
   TIME_RUSH_SECONDS,
   BALL_SAVE_SECONDS,
   MULTIBALL_SECONDS,
   ORDERS,
   ORDER_SECONDS,
 } from './config.js';
-import { MODES, canBuyBall, drainOutcome, nextTimeLeft } from './modes.js';
+import { MODES, canBuyBall, drainOutcome, nextTimeLeft, skillShot } from './modes.js';
 import {
   makeBall,
   makeFlipper,
@@ -84,6 +85,8 @@ export function makeGame(canvas) {
     ballsLeft: BALLS_PER_GAME, // balls still to serve, not counting live ones
     balls: [],
     boughtBalls: 0, // balls bought mid-game, at most BUY_BALL_MAX
+    extraBalls: 0, // balls earned by completing R-O-Y-A-L-E, at most EXTRA_BALL_MAX
+    skillShots: 0, // perfect plunger launches this game
     board: loadBoard(), // the hall leaderboard, top 8, local only
     boardVersion: 0, // bumps when the board changes, so the HUD repaints it
     pendingEntry: null, // a score that made the board but has no initials yet
@@ -124,6 +127,8 @@ export function makeGame(canvas) {
     G.balls = [];
     G.ballsLeft = BALLS_PER_GAME;
     G.boughtBalls = 0;
+    G.extraBalls = 0;
+    G.skillShots = 0;
     G.timeLeft = TIME_RUSH_SECONDS;
     G.endReason = null;
     G.pendingEntry = null;
@@ -185,7 +190,7 @@ export function makeGame(canvas) {
     return result;
   }
 
-  function launchBall(charge) {
+  function launchBall(charge, skilled) {
     if (G.state !== 'ready' || G.balls.length === 0) return;
     const ball = G.balls[0];
     const power = PLUNGE_MIN + charge * (PLUNGE_MAX - PLUNGE_MIN);
@@ -195,6 +200,19 @@ export function makeGame(canvas) {
     G.ballSaveUntil = G.now + BALL_SAVE_SECONDS;
     G.plungerCharge = 0;
     audio.launch();
+    // SKILL SHOT: only a held plunger launch can earn it — a click or
+    // ENTER launches at a fixed 0.75 and never pays, or every ball
+    // would win it for free.
+    if (skilled) {
+      const shot = skillShot(charge);
+      if (shot.ok) {
+        G.score += shot.points;
+        G.skillShots += 1;
+        audio.skillShot();
+        showBanner('★ SKILL SHOT ★', `Perfect launch — +${shot.points.toLocaleString()}`, '#ffb020', 2.5);
+        return;
+      }
+    }
     showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#b03a2e', 2.5);
   }
 
@@ -276,10 +294,25 @@ export function makeGame(canvas) {
           audio.jackpot();
           showBanner('★ MEGA MODE ★', '8 marks — the hall is yours! +10,000', '#ffb020', 3.5);
           break;
-        case 'rangerComplete':
-          audio.jackpot();
-          showBanner('★ ROYALE COMPLETE ★', 'R-O-Y-A-L-E — +5,000', '#b03a2e', 3);
+        case 'grandRoyale':
+          audio.grandRoyale();
+          showBanner('★ GRAND ROYALE ★', '12 orders — everything pays double for 30 seconds!', '#ffb020', 4);
           break;
+        case 'rangerComplete': {
+          audio.jackpot();
+          // ROYALE COMPLETE earns a ball as well as the 5,000 — at most
+          // two extra balls a game, so the hall never hands out endless
+          // balls to one hot streak.
+          let sub = 'R-O-Y-A-L-E — +5,000';
+          if (G.extraBalls < EXTRA_BALL_MAX) {
+            G.extraBalls += 1;
+            G.ballsLeft += 1;
+            audio.extraBall();
+            sub = `R-O-Y-A-L-E — +5,000 · EXTRA BALL ${G.extraBalls}/${EXTRA_BALL_MAX}`;
+          }
+          showBanner('★ ROYALE COMPLETE ★', sub, '#b03a2e', 3);
+          break;
+        }
         case 'orderExpired':
           showBanner('ORDER EXPIRED', 'The next order is up', '#9fb8c8', 1.5);
           break;
@@ -447,12 +480,13 @@ export function makeGame(canvas) {
   const input = makeInput(canvas, {
     onFlipperTap() {
       audio.unlock();
+      audio.flipper();
     },
     onPlungerDown() {
       audio.unlock();
     },
     onPlungerUp(charge) {
-      launchBall(charge);
+      launchBall(charge, true);
     },
     onStart() {
       audio.unlock();
@@ -465,6 +499,8 @@ export function makeGame(canvas) {
     onMute() {
       const muted = audio.toggleMute();
       showBanner(muted ? 'SOUND OFF' : 'SOUND ON', '', '#e8e4d8', 1.2);
+      const muteBtn = document.getElementById('mute-btn');
+      if (muteBtn) muteBtn.textContent = muted ? 'SOUND: OFF · M' : 'SOUND: ON · M';
     },
     onBuyBall() {
       buyBall();
@@ -487,6 +523,9 @@ export function makeGame(canvas) {
       if (G.state === 'ready') {
         // A click anywhere launches at three-quarter power.
         launchBall(0.75);
+      } else if (G.state === 'playing') {
+        // A click on a table half is a flipper tap, with the snap.
+        audio.flipper();
       }
     },
   });
@@ -499,6 +538,17 @@ export function makeGame(canvas) {
     buyBtn.addEventListener('click', () => {
       audio.unlock();
       buyBall();
+    });
+  }
+  // The sound switch in the bottom bar: M or a click, same result, and
+  // the button always says which state the hall is in.
+  const muteBtn = document.getElementById('mute-btn');
+  if (muteBtn) {
+    muteBtn.addEventListener('click', () => {
+      audio.unlock();
+      const muted = audio.toggleMute();
+      showBanner(muted ? 'SOUND OFF' : 'SOUND ON', '', '#e8e4d8', 1.2);
+      muteBtn.textContent = muted ? 'SOUND: OFF · M' : 'SOUND: ON · M';
     });
   }
   // The mode switch on the title screen: T or a click, same result.
@@ -679,7 +729,12 @@ export function makeGame(canvas) {
         balls: G.balls.length,
         ballsLeft: G.ballsLeft,
         boughtBalls: G.boughtBalls,
-        ballsTotal: BALLS_PER_GAME + G.boughtBalls,
+        ballsTotal: BALLS_PER_GAME + G.boughtBalls + G.extraBalls,
+        extraBalls: G.extraBalls,
+        skillShots: G.skillShots,
+        royaleLeft: Math.max(0, G.features.royaleUntil - G.now),
+        royaleDone: G.features.royaleDone,
+        megaModeDone: G.features.megaModeDone,
         pendingEntry: G.pendingEntry ? { ...G.pendingEntry } : null,
         boardVersion: G.boardVersion,
         multiplier: G.features.multiplier,

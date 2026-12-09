@@ -26,6 +26,8 @@ import {
   ORDERS,
   ORDER_SECONDS,
   MECHA_MARKS,
+  GRAND_ROYALE_ORDERS,
+  GRAND_ROYALE_SECONDS,
   MULTIPLIER_MAX,
   COMBO_WINDOW,
   MULTIBALL_SECONDS,
@@ -85,6 +87,8 @@ export function makeFeatures() {
       baseline: null,
     },
     megaModeDone: false, // the 8-mark MEGA MODE paid once a game
+    royaleUntil: 0, // GRAND ROYALE window end, in game seconds
+    royaleDone: false, // the 12-order GRAND ROYALE paid once a game
     // Hit counts, for the play-test driver, the HUD and the orders.
     counts: {
       bumper: 0,
@@ -211,8 +215,9 @@ function orderProgress(features, def) {
 
 // After every hit, see whether the live order is finished. A finished
 // order pays, fills one mark of the ladder, and the next order starts;
-// the eighth mark fires the MEGA MODE once a game.
-function updateOrder(features, events) {
+// the eighth mark fires the MEGA MODE once a game — and the twelfth
+// completed order, after MEGA MODE, fires GRAND ROYALE once a game.
+function updateOrder(features, events, now) {
   const order = features.order;
   const def = ORDERS[order.index];
   order.progress = Math.min(def.target, orderProgress(features, def));
@@ -223,6 +228,11 @@ function updateOrder(features, events) {
   if (order.marks >= MECHA_MARKS && !features.megaModeDone) {
     features.megaModeDone = true;
     events.push({ type: 'megaMode', points: SCORES.megaMode * features.multiplier, x: 280, y: 330 });
+  }
+  if (features.megaModeDone && order.completed >= GRAND_ROYALE_ORDERS && !features.royaleDone) {
+    features.royaleDone = true;
+    features.royaleUntil = now + GRAND_ROYALE_SECONDS;
+    events.push({ type: 'grandRoyale', points: SCORES.grandRoyale * features.multiplier, x: 280, y: 330 });
   }
   advanceOrder(features);
 }
@@ -286,7 +296,10 @@ export function tickFeatures(features, dt, now, playing) {
 // shows the floating text. `now` is game time in seconds.
 export function featureHits(ball, features, now) {
   const events = [];
-  const mult = features.jackpotUntil > now ? 2 : 1; // jackpot window doubles bumpers
+  // Scoring windows stack: the jackpot window doubles bumpers, and a
+  // GRAND ROYALE window doubles everything on top of it.
+  const royale = features.royaleUntil > now;
+  const mult = (features.jackpotUntil > now ? 2 : 1) * (royale ? 2 : 1);
 
   for (let i = 0; i < features.bumpers.length; i++) {
     const bumper = features.bumpers[i];
@@ -526,6 +539,6 @@ export function featureHits(ball, features, now) {
     }
   }
 
-  updateOrder(features, events);
+  updateOrder(features, events, now);
   return events;
 }

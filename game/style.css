@@ -132,6 +132,24 @@ body {
   letter-spacing: 1px;
 }
 
+/* Combo timer: a thin gold bar under the combo line, draining as the
+   window runs out — the player sees the combo dying before it does. */
+#hud-combo-bar {
+  width: 140px;
+  height: 4px;
+  margin: 4px 0 0 auto;
+  background: #241a10;
+  border: 1px solid #8a6d1f;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#hud-combo-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d4940e, #ffd54f);
+}
+
 .ballnum {
   font-size: 13px;
   letter-spacing: 1px;
@@ -201,6 +219,63 @@ canvas#game {
   height: 1048px;
   touch-action: none;
   cursor: pointer;
+}
+
+/* Skill meter: a tall gauge beside the plunger lane, live only while
+   the ball waits to launch. The gold band marks the SKILL SHOT zone —
+   hold SPACE until the fill sits inside it, then let go. */
+#skill-meter {
+  position: absolute;
+  right: 16px;
+  top: 620px;
+  width: 60px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.skill-label {
+  color: var(--gold-soft);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-shadow: 0 0 10px rgba(255, 176, 32, 0.7);
+}
+
+.skill-track {
+  position: relative;
+  width: 16px;
+  height: 300px;
+  margin: 6px auto 4px;
+  background: #160c04;
+  border: 2px solid #8a6d1f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.skill-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 60%;
+  height: 20%;
+  background: rgba(255, 176, 32, 0.45);
+  border-top: 1px solid #ffe082;
+  border-bottom: 1px solid #ffe082;
+}
+
+#skill-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: linear-gradient(180deg, #ffd54f, #d4940e);
+}
+
+.skill-hint {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1px;
 }
 
 /* Bottom bar: live order, ROYALE letters + ladder, keys. Tall enough
@@ -345,6 +420,26 @@ canvas#game {
 }
 
 #buy-ball-note { margin-top: 2px; }
+
+/* Sound switch: a quiet button under the buy note — same gold family
+   as BUY BALL, smaller, always naming the state it is in. */
+.mute-btn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 2px solid #8a6d1f;
+  border-radius: 8px;
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.mute-btn:hover { transform: scale(1.03); border-color: var(--gold); }
+.mute-btn:active { transform: scale(0.97); }
 
 #floats {
   position: absolute;
@@ -704,6 +799,23 @@ canvas#game {
   font-size: 44px;
   font-weight: bold;
   text-shadow: 0 0 20px rgba(255, 176, 32, 0.8);
+}
+
+/* Paused shows where the game stands, so resuming is a choice, not a
+   guess: the score, the mode, and the keys that matter. */
+.paused-score {
+  color: var(--gold-soft);
+  font-size: 22px;
+  font-weight: bold;
+  margin-top: 12px;
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
+}
+
+.paused-mode {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: 2px;
+  margin-top: 6px;
 }
 
 /* Reduced motion: drop the movement, keep opacity/color state changes

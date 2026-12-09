@@ -22,7 +22,7 @@ import {
 // ------------------------------------------------------------------ the ball
 
 export function makeBall(x, y, vx = 0, vy = 0) {
-  return { x, y, vx, vy, radius: BALL_RADIUS, resting: false };
+  return { x, y, vx, vy, radius: BALL_RADIUS, resting: false, spin: 0 };
 }
 
 export function ballSpeed(ball) {
@@ -39,12 +39,42 @@ function clampSpeed(ball) {
 
 function stepBall(ball, dt) {
   ball.vy += GRAVITY * dt;
+  // Spin curves the ball in flight (Magnus, in miniature): a spinning
+  // ball drifts sideways to its motion, a little at a time — enough to
+  // feel on a long flight, never enough to steer it. Spin bleeds off
+  // as the ball rolls through the air.
+  const spin = ball.spin || 0;
+  if (spin !== 0) {
+    ball.vx += spin * -ball.vy * 0.02 * dt;
+    ball.vy += spin * ball.vx * 0.02 * dt;
+    ball.spin = spin * Math.max(0, 1 - 0.55 * dt);
+  }
   const drag = Math.max(0, 1 - AIR_DRAG * dt);
   ball.vx *= drag;
   ball.vy *= drag;
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
   clampSpeed(ball);
+}
+
+// Spin on a bounce: the ball's stored spin shoves it sideways along the
+// surface and spends itself, the slide scrubs a little off and spins the
+// ball up the other way. Rolling friction, in miniature — a dead
+// straight bounce and a curving one now feel different.
+function bounceSpin(ball, nx, ny) {
+  const tx = -ny;
+  const ty = nx;
+  const spin = ball.spin || 0;
+  if (spin !== 0) {
+    const push = Math.max(-6, Math.min(6, spin)) * 14;
+    ball.vx += tx * push;
+    ball.vy += ty * push;
+    ball.spin = spin * 0.55;
+  }
+  const vt = ball.vx * tx + ball.vy * ty;
+  ball.vx -= 0.06 * vt * tx;
+  ball.vy -= 0.06 * vt * ty;
+  ball.spin = Math.max(-6, Math.min(6, (ball.spin || 0) * 0.9 + vt * 0.0012));
 }
 
 // ------------------------------------------------------------------ segments
@@ -79,6 +109,7 @@ export function collideSegment(ball, seg, radius, kick = 0) {
     ball.vx -= (1 + WALL_BOUNCE) * vn * nx;
     ball.vy -= (1 + WALL_BOUNCE) * vn * ny;
   }
+  bounceSpin(ball, nx, ny);
   if (kick > 0) {
     ball.vx += nx * kick;
     ball.vy += ny * kick;
@@ -106,6 +137,7 @@ export function collideCircle(ball, circle, power = 0) {
     ball.vx -= (1 + WALL_BOUNCE) * vn * nx;
     ball.vy -= (1 + WALL_BOUNCE) * vn * ny;
   }
+  bounceSpin(ball, nx, ny);
   if (power > 0) {
     ball.vx += nx * power;
     ball.vy += ny * power;
@@ -204,6 +236,10 @@ export function collideFlipper(ball, flipper) {
     ball.vx -= (1 + 0.45) * vn * nx;
     ball.vy -= (1 + 0.45) * vn * ny;
   }
+  // A swinging flipper spins the ball up: the snap leaves the ball
+  // curving, so a hard flip and a soft one now fly differently.
+  ball.spin = Math.max(-6, Math.min(6, (ball.spin || 0) + flipper.angularVel * 0.12));
+  bounceSpin(ball, nx, ny);
   // A rising flipper also lends the ball a little of its own upward speed,
   // so a well-timed flip sends the ball up the table instead of sideways.
   if (flipper.angularVel > 0.5) {

@@ -15,13 +15,15 @@ export function makeInput(canvas, hooks) {
   let mouseRight = false;
 
   function isFlipperKey(code) {
+    // M is mute, not a flipper: it used to do both at once, so every
+    // right flip also toggled the sound. Right flipper stays
+    // ArrowRight / Slash / L.
     return (
       code === 'ArrowLeft' ||
       code === 'KeyZ' ||
       code === 'KeyA' ||
       code === 'ArrowRight' ||
       code === 'Slash' ||
-      code === 'KeyM' ||
       code === 'KeyL'
     );
   }
@@ -94,7 +96,6 @@ export function makeInput(canvas, hooks) {
       return (
         keys.has('ArrowRight') ||
         keys.has('Slash') ||
-        keys.has('KeyM') ||
         keys.has('KeyL') ||
         mouseRight
       );

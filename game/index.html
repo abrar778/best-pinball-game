@@ -30,6 +30,7 @@
     <div class="tb-right">
       <div id="hud-mult" class="mult">MULTIPLIER ×1</div>
       <div id="hud-combo" class="combo">COMBO —</div>
+      <div id="hud-combo-bar" title="Combo timer"><div id="hud-combo-fill"></div></div>
       <div class="label">JACKPOT</div>
       <div id="hud-jackpot" class="jackpot">+5,000</div>
       <div id="hud-kickback"><span>KICKBACK —</span></div>
@@ -37,6 +38,14 @@
   </div>
   <div id="table-wrap">
     <canvas id="game"></canvas>
+    <div id="skill-meter" style="display:none">
+      <div class="skill-label">SKILL SHOT</div>
+      <div class="skill-track">
+        <div class="skill-zone"></div>
+        <div id="skill-fill"></div>
+      </div>
+      <div class="skill-hint">GOLD ZONE · +2,500</div>
+    </div>
     <div id="banner" style="display:none"><div id="banner-title"></div><div id="banner-sub"></div></div>
     <div id="floats"></div>
   </div>
@@ -52,6 +61,7 @@
         <span id="hud-status-save" class="status">BALL SAVE —</span>
         <span id="hud-status-kick" class="status">KICKBACK —</span>
         <span id="hud-status-multi" class="status">MULTIBALL —</span>
+        <span id="hud-status-royale" class="status">GRAND ROYALE —</span>
         <span id="hud-status-orders" class="status">ORDERS — 0/12</span>
       </div>
     </div>
@@ -72,6 +82,7 @@
       </div>
       <button id="buy-ball" type="button" class="buy-ball">BUY BALL · B · 5,000 PTS</button>
       <div id="buy-ball-note" class="hint">0/3 bought this game</div>
+      <button id="mute-btn" type="button" class="mute-btn">SOUND: ON · M</button>
       <div id="hud-multiball" style="display:none"><div class="multiball">★ MULTIBALL ★</div></div>
       <div id="hud-ballsave" style="display:none"><div class="ballsave">BALL SAVE</div></div>
     </div>
@@ -86,6 +97,8 @@
     <p class="dim">1. Royal Ramp lights 1 of 5 ROYALS &nbsp;·&nbsp; 2. Light all 5 for ROYALE MODE</p>
     <p class="dim">3. Drop 3 gilt targets to arm the GRAND JACKPOT &nbsp;·&nbsp; 4. Grand Ramp pays 5,000</p>
     <p class="dim">B buys a ball for 5,000 points · T switches to TIME RUSH · top 8 scores make the hall board</p>
+    <p class="dim">Hold SPACE in the gold zone for a SKILL SHOT +2,500 · finish R-O-Y-A-L-E for an EXTRA BALL</p>
+    <p class="dim">Twelve orders open GRAND ROYALE — 30 seconds where everything pays double</p>
     <div id="mode-select" class="mode-select">
       <div class="label">MODE</div>
       <div id="mode-current" class="mode-current">★ NORMAL ★</div>
@@ -121,7 +134,9 @@
   </div>
   <div id="overlay-paused" class="overlay" style="display:none">
     <div class="paused-big">PAUSED</div>
-    <p>Press P to resume</p>
+    <div id="paused-score" class="paused-score"></div>
+    <div id="paused-mode" class="paused-mode"></div>
+    <p>Press P to resume · M to mute · B to buy a ball</p>
   </div>
 </div>
 <script src="vendor/three.min.js"></script>

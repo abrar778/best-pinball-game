@@ -13,7 +13,7 @@
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, GILT_LANES, ROYAL_BANK, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS, BALLS_PER_GAME, BUY_BALL_COST, BUY_BALL_MAX } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, GILT_LANES, ROYAL_BANK, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS, BALLS_PER_GAME, BUY_BALL_COST, BUY_BALL_MAX, COMBO_WINDOW, GRAND_ROYALE_SECONDS } from './config.js';
 import { flipperSegment } from './physics.js';
 import { boardRowsHtml } from './leaderboard.js';
 import { formatTime } from './modes.js';
@@ -56,31 +56,35 @@ const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 
 // A floating text sprite: the text is drawn once on a small canvas and
 // used as the sprite's texture, so it stays crisp from any angle.
+// Drawn at 2x and scaled back down, so the letters stay sharp on
+// high-DPI screens (HD: the sprite's world size never changes, only
+// the pixels behind it).
 function makeLabel(text, { size = 44, color = '#ffffff', glow = null, font = 'bold' } = {}) {
+  const SS = 2; // label supersample
   const pad = 14;
   const measure = document.createElement('canvas').getContext('2d');
-  measure.font = `${font} ${size}px 'Trebuchet MS', Verdana, sans-serif`;
-  const w = Math.ceil(measure.measureText(text).width) + pad * 2;
-  const h = size + pad * 2;
+  measure.font = `${font} ${size * SS}px 'Trebuchet MS', Verdana, sans-serif`;
+  const w = Math.ceil(measure.measureText(text).width) + pad * 2 * SS;
+  const h = (size + pad * 2) * SS;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  ctx.font = `${font} ${size}px 'Trebuchet MS', Verdana, sans-serif`;
+  ctx.font = `${font} ${size * SS}px 'Trebuchet MS', Verdana, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (glow) {
     ctx.shadowColor = glow;
-    ctx.shadowBlur = size * 0.4;
+    ctx.shadowBlur = size * SS * 0.4;
   }
   ctx.fillStyle = color;
-  ctx.fillText(text, w / 2, h / 2 + 1);
+  ctx.fillText(text, w / 2, h / 2 + SS);
   const texture = new THREE.CanvasTexture(canvas);
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
   );
-  sprite.scale.set(w * 0.32, h * 0.32, 1);
+  sprite.scale.set((w / SS) * 0.32, (h / SS) * 0.32, 1);
   return sprite;
 }
 
@@ -94,8 +98,12 @@ function makeLabel(text, { size = 44, color = '#ffffff', glow = null, font = 'bo
 // wood. Gold rings mark the Grand Wheel's home and the star lanes, so
 // the table reads as a luxurious wood hall.
 function makePlayfieldTexture() {
-  const w = 512;
-  const h = 960;
+  // HD: drawn at 1024x1920 (2x the old 512x960) so the grain, knots
+  // and inlay stay crisp under the camera's close framing. Absolute
+  // sizes scale by S; positions tied to w/h scale on their own.
+  const S = 2;
+  const w = 512 * S;
+  const h = 960 * S;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -112,52 +120,52 @@ function makePlayfieldTexture() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const plankW = 64;
+  const plankW = 64 * S;
   for (let px = 0; px < w; px += plankW) {
     const tone = 0.85 + rand() * 0.3;
     ctx.fillStyle = `rgba(${Math.floor(72 * tone)}, ${Math.floor(40 * tone)}, ${Math.floor(17 * tone)}, 0.55)`;
-    ctx.fillRect(px + 2, 0, plankW - 4, h);
+    ctx.fillRect(px + 2 * S, 0, plankW - 4 * S, h);
     ctx.fillStyle = 'rgba(12, 5, 2, 0.9)';
-    ctx.fillRect(px, 0, 2, h);
+    ctx.fillRect(px, 0, 2 * S, h);
     // Grain: wavy dark lines down each plank, strong enough to read on
     // the dark stain.
     ctx.strokeStyle = 'rgba(20, 9, 3, 0.5)';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.2 * S;
     for (let g = 0; g < 5; g++) {
-      const gx = px + 8 + rand() * (plankW - 16);
+      const gx = px + 8 * S + rand() * (plankW - 16 * S);
       ctx.beginPath();
       ctx.moveTo(gx, 0);
-      for (let gy = 0; gy <= h; gy += 60) {
-        ctx.lineTo(gx + Math.sin(gy * 0.01 + g) * 4, gy);
+      for (let gy = 0; gy <= h; gy += 60 * S) {
+        ctx.lineTo(gx + Math.sin(gy * 0.01 + g) * 4 * S, gy);
       }
       ctx.stroke();
     }
     // A knot or two per plank: concentric dark rings.
     for (let k = 0; k < 2; k++) {
-      const kx = px + 12 + rand() * (plankW - 24);
+      const kx = px + 12 * S + rand() * (plankW - 24 * S);
       const ky = rand() * h;
-      for (let r = 9; r > 0; r -= 3) {
+      for (let r = 9 * S; r > 0; r -= 3 * S) {
         ctx.beginPath();
         ctx.ellipse(kx, ky, r * 0.8, r * 1.4, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(16, 7, 2, ${0.3 + (9 - r) * 0.05})`;
+        ctx.strokeStyle = `rgba(16, 7, 2, ${0.3 + (9 * S - r) * 0.05})`;
         ctx.stroke();
       }
     }
   }
   // Warm sheen: a soft radial glow down the middle, like hall light —
   // faint, so the mood stays dark and rich, never washed out.
-  const sheen = ctx.createRadialGradient(w / 2, h * 0.42, 40, w / 2, h * 0.42, 480);
+  const sheen = ctx.createRadialGradient(w / 2, h * 0.42, 40 * S, w / 2, h * 0.42, 480 * S);
   sheen.addColorStop(0, 'rgba(255, 214, 130, 0.07)');
   sheen.addColorStop(1, 'rgba(255, 214, 130, 0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, w, h);
   // Brass inlay border around the playfield.
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.75)';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.lineWidth = 5 * S;
+  ctx.strokeRect(10 * S, 10 * S, w - 20 * S, h - 20 * S);
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(20, 20, w - 40, h - 40);
+  ctx.lineWidth = 2 * S;
+  ctx.strokeRect(20 * S, 20 * S, w - 40 * S, h - 40 * S);
   // Marquetry: a chain of small brass diamonds down both margins, and a
   // brass stringer band across the gilt row, so the long planks are
   // broken up by inlay even where no feature stands.
@@ -171,32 +179,32 @@ function makePlayfieldTexture() {
     ctx.fillStyle = `rgba(212, 175, 55, ${alpha})`;
     ctx.fill();
   };
-  for (let cy = 60; cy < h - 30; cy += 52) {
-    diamond(32, cy, 6, 0.55);
-    diamond(w - 32, cy, 6, 0.55);
+  for (let cy = 60 * S; cy < h - 30 * S; cy += 52 * S) {
+    diamond(32 * S, cy, 6 * S, 0.55);
+    diamond(w - 32 * S, cy, 6 * S, 0.55);
   }
   // Stringer band across the gilt row (table y 700 -> canvas y ~634).
   const giltY = (700 * h) / 1060;
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 * S;
   ctx.beginPath();
-  ctx.moveTo(28, giltY - 14);
-  ctx.lineTo(w - 28, giltY - 14);
-  ctx.moveTo(28, giltY + 14);
-  ctx.lineTo(w - 28, giltY + 14);
+  ctx.moveTo(28 * S, giltY - 14 * S);
+  ctx.lineTo(w - 28 * S, giltY - 14 * S);
+  ctx.moveTo(28 * S, giltY + 14 * S);
+  ctx.lineTo(w - 28 * S, giltY + 14 * S);
   ctx.stroke();
-  for (let cx = 60; cx < w - 40; cx += 56) diamond(cx, giltY, 5, 0.5);
+  for (let cx = 60 * S; cx < w - 40 * S; cx += 56 * S) diamond(cx, giltY, 5 * S, 0.5);
   // Lit inserts: small gold diamonds with a soft glow, studding the bare
   // planks of the mid-lower table — they read as lamps set into the wood.
   const insert = (tx, ty) => {
     const ix = (tx * w) / 560;
     const iy = (ty * h) / 1060;
-    const glow = ctx.createRadialGradient(ix, iy, 0, ix, iy, 16);
+    const glow = ctx.createRadialGradient(ix, iy, 0, ix, iy, 16 * S);
     glow.addColorStop(0, 'rgba(255, 213, 79, 0.35)');
     glow.addColorStop(1, 'rgba(255, 213, 79, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(ix - 16, iy - 16, 32, 32);
-    diamond(ix, iy, 6, 0.85);
+    ctx.fillRect(ix - 16 * S, iy - 16 * S, 32 * S, 32 * S);
+    diamond(ix, iy, 6 * S, 0.85);
   };
   insert(90, 760);
   insert(470, 760);
@@ -210,22 +218,22 @@ function makePlayfieldTexture() {
   // reads as a grand dais even before the wheel lights up.
   ctx.beginPath();
   ctx.strokeStyle = 'rgba(255, 176, 32, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 62, 62, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 2 * S;
+  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 62 * S, 62 * S, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
   ctx.strokeStyle = 'rgba(255, 213, 79, 0.25)';
-  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 82, 82, 0, 0, Math.PI * 2);
+  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 82 * S, 82 * S, 0, 0, Math.PI * 2);
   ctx.stroke();
   // Ornate gold corner flourishes at the top arch.
   ctx.strokeStyle = 'rgba(255, 213, 79, 0.5)';
-  ctx.lineWidth = 3;
-  for (const [cx, flip] of [[70, 1], [w - 70, -1]]) {
+  ctx.lineWidth = 3 * S;
+  for (const [cx, flip] of [[70 * S, 1], [w - 70 * S, -1]]) {
     ctx.beginPath();
-    ctx.arc(cx, 60, 26, 0, Math.PI * 2);
+    ctx.arc(cx, 60 * S, 26 * S, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx + flip * 30, 100, 14, 0, Math.PI * 2);
+    ctx.arc(cx + flip * 30 * S, 100 * S, 14 * S, 0, Math.PI * 2);
     ctx.stroke();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -434,7 +442,7 @@ export function createRenderer(canvas) {
   const key = new THREE.DirectionalLight(0xffffff, 0.7);
   key.position.set(300, 900, 700);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048); // HD shadows: crisp edges under the close camera
   key.shadow.camera.left = -420;
   key.shadow.camera.right = 420;
   key.shadow.camera.top = 640;
@@ -1284,6 +1292,14 @@ export function createRenderer(canvas) {
     if (!visual) {
       const mesh = new THREE.Mesh(ballGeo, ballMat);
       mesh.castShadow = true;
+      // A dark seam dot on the ball's face: the ball's spin is only
+      // visible because something on it turns.
+      const seam = new THREE.Mesh(
+        new THREE.SphereGeometry(4, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x4a2a12 }),
+      );
+      seam.position.set(0, 0, 10.5);
+      mesh.add(seam);
       table.add(mesh);
       const trail = [];
       for (let i = 0; i < 5; i++) {
@@ -1306,6 +1322,99 @@ export function createRenderer(canvas) {
     ballMeshes.delete(ball);
   }
 
+  // ---------------------------------------------------------- hit sparks
+  // Gold spark bursts on every hard hit, and one light that jumps to
+  // the latest hit and fades: the table answers every touch with light,
+  // not just a number. One THREE.Points pool, 240 sparks, additive
+  // blending so a dead spark (black) is invisible. Frozen under
+  // reduced motion — the flashes below still play.
+  const SPARK_MAX = 240;
+  const sparkPos = new Float32Array(SPARK_MAX * 3);
+  const sparkCol = new Float32Array(SPARK_MAX * 3);
+  const sparkBase = new Float32Array(SPARK_MAX * 3);
+  const sparkVel = new Float32Array(SPARK_MAX * 3);
+  const sparkLife = new Float32Array(SPARK_MAX);
+  let sparkCursor = 0;
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+  const sparkPointsMat = new THREE.PointsMaterial({
+    size: 7,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sparkPoints = new THREE.Points(sparkGeo, sparkPointsMat);
+  sparkPoints.frustumCulled = false;
+  table.add(sparkPoints);
+  // The hit light: a warm point light that jumps to the newest hit and
+  // decays over half a second, so the wood around a bumper flashes.
+  const hitLight = new THREE.PointLight(0xffb020, 0, 700);
+  hitLight.position.set(0, 160, 0);
+  scene.add(hitLight);
+  let hitGlow = 0;
+  function spawnSparks(x, y, count, hex) {
+    if (REDUCED) return;
+    const r = ((hex >> 16) & 255) / 255;
+    const g = ((hex >> 8) & 255) / 255;
+    const b = (hex & 255) / 255;
+    const wx = WX(x);
+    const wz = WZ(y);
+    for (let i = 0; i < count; i++) {
+      const n = sparkCursor;
+      sparkCursor = (sparkCursor + 1) % SPARK_MAX;
+      sparkPos[n * 3] = wx;
+      sparkPos[n * 3 + 1] = 30;
+      sparkPos[n * 3 + 2] = wz;
+      const a = Math.random() * Math.PI * 2;
+      const sp = 120 + Math.random() * 260;
+      sparkVel[n * 3] = Math.cos(a) * sp;
+      sparkVel[n * 3 + 1] = 80 + Math.random() * 240;
+      sparkVel[n * 3 + 2] = Math.sin(a) * sp;
+      sparkLife[n] = 0.45 + Math.random() * 0.35;
+      sparkBase[n * 3] = r;
+      sparkBase[n * 3 + 1] = g;
+      sparkBase[n * 3 + 2] = b;
+      sparkCol[n * 3] = r;
+      sparkCol[n * 3 + 1] = g;
+      sparkCol[n * 3 + 2] = b;
+    }
+    hitLight.position.set(wx, 160, wz);
+    hitGlow = 1;
+  }
+  function stepSparks(dt) {
+    let any = false;
+    for (let n = 0; n < SPARK_MAX; n++) {
+      if (sparkLife[n] <= 0) continue;
+      any = true;
+      sparkLife[n] -= dt;
+      sparkVel[n * 3 + 1] -= 420 * dt;
+      sparkPos[n * 3] += sparkVel[n * 3] * dt;
+      sparkPos[n * 3 + 1] = Math.max(4, sparkPos[n * 3 + 1] + sparkVel[n * 3 + 1] * dt);
+      sparkPos[n * 3 + 2] += sparkVel[n * 3 + 2] * dt;
+      const f = Math.max(0, Math.min(1, sparkLife[n] / 0.8));
+      sparkCol[n * 3] = sparkBase[n * 3] * f;
+      sparkCol[n * 3 + 1] = sparkBase[n * 3 + 1] * f;
+      sparkCol[n * 3 + 2] = sparkBase[n * 3 + 2] * f;
+    }
+    if (any) {
+      sparkGeo.attributes.position.needsUpdate = true;
+      sparkGeo.attributes.color.needsUpdate = true;
+    }
+    hitGlow = Math.max(0, hitGlow - dt * 2.2);
+    hitLight.intensity = REDUCED ? 0 : hitGlow * 2.4;
+  }
+  // Rising edges: a flash that just popped to 1 is a fresh hit. Kept
+  // per feature so one hit bursts once, however many frames it spans.
+  const prevFlash = {};
+  function burstOnEdge(key, flash, x, y, count, hex) {
+    const was = prevFlash[key] || 0;
+    prevFlash[key] = flash;
+    if (flash > 0.9 && was <= 0.9) spawnSparks(x, y, count, hex);
+  }
+
   // ---------------------------------------------------------- DOM panels
   const $ = (id) => document.getElementById(id);
   const hud = {
@@ -1316,6 +1425,9 @@ export function createRenderer(canvas) {
     time: $('hud-time'),
     mult: $('hud-mult'),
     combo: $('hud-combo'),
+    comboFill: $('hud-combo-fill'),
+    skillMeter: $('skill-meter'),
+    skillFill: $('skill-fill'),
     ballNum: $('hud-ballnum'),
     dots: [...document.querySelectorAll('#hud-dots .dot')],
     jackpot: $('hud-jackpot'),
@@ -1329,6 +1441,7 @@ export function createRenderer(canvas) {
     statusSave: $('hud-status-save'),
     statusKick: $('hud-status-kick'),
     statusMulti: $('hud-status-multi'),
+    statusRoyale: $('hud-status-royale'),
     statusOrders: $('hud-status-orders'),
     multiball: $('hud-multiball'),
     ballSave: $('hud-ballsave'),
@@ -1354,6 +1467,8 @@ export function createRenderer(canvas) {
     buyBtn: $('buy-ball'),
     buyNote: $('buy-ball-note'),
     overlayPaused: $('overlay-paused'),
+    pausedScore: $('paused-score'),
+    pausedMode: $('paused-mode'),
   };
   const lastHud = {};
   let lastBoardVersion = -1;
@@ -1457,13 +1572,22 @@ export function createRenderer(canvas) {
 
     // Jewel bumpers flash and swell when hit: the glow eases out, the
     // swell is a spring so the hit pops and settles with a slight
-    // overshoot. A lit royal burns brighter than an unlit one.
+    // overshoot. A lit royal burns brighter than an unlit one. On the
+    // title screen the royals chase around the cluster in turn — the
+    // attract lights, so the title is alive before a ball is served.
     for (let i = 0; i < RANGER_BUMPERS.length; i++) {
       const b = G.features.bumpers[i];
       const visual = bumperMeshes[i];
-      visual.mat.emissiveIntensity = (b.lit ? 0.9 : 0.25) + easeOutQuad(b.flash) * 2.2;
-      const s = 1 + springStep(bumperSprings[i], b.flash * 0.12, dt);
-      visual.group.scale.set(s, s, s);
+      if (G.state === 'title' && !REDUCED) {
+        const chase = Math.max(0, Math.sin(G.now * 2.4 - i * 1.15));
+        visual.mat.emissiveIntensity = 0.25 + chase * 1.8;
+        const s = 1 + chase * 0.05;
+        visual.group.scale.set(s, s, s);
+      } else {
+        visual.mat.emissiveIntensity = (b.lit ? 0.9 : 0.25) + easeOutQuad(b.flash) * 2.2;
+        const s = 1 + springStep(bumperSprings[i], b.flash * 0.12, dt);
+        visual.group.scale.set(s, s, s);
+      }
     }
     // The Grand Wheel: the wheel turns slowly, the brass orbs circle, and
     // each hit lights one core lamp until the MEGA BURST.
@@ -1480,8 +1604,15 @@ export function createRenderer(canvas) {
     }
     mechaLamps.forEach((lamp, i) => {
       const lit = i < G.features.mechaRings;
-      lamp.material.emissiveIntensity = lit ? 2.2 : 0.12;
-      lamp.material.color.set(lit ? 0xffb020 : 0x241a3d);
+      if (G.state === 'title' && !REDUCED) {
+        // Title attract: the wheel lamps chase with the bumpers.
+        const chase = Math.max(0, Math.sin(G.now * 2.4 - i * 2.1));
+        lamp.material.emissiveIntensity = 0.12 + chase * 2;
+        lamp.material.color.set(chase > 0.5 ? 0xffb020 : 0x241a3d);
+      } else {
+        lamp.material.emissiveIntensity = lit ? 2.2 : 0.12;
+        lamp.material.color.set(lit ? 0xffb020 : 0x241a3d);
+      }
     });
     // The ranger portal breathes with its own flash.
     const rangerPulse = 1 + (REDUCED ? 0 : Math.sin(G.now * 3 + 1.5) * 0.04) + G.features.rangerRampFlash * 0.16;
@@ -1564,6 +1695,37 @@ export function createRenderer(canvas) {
       visual.mat.emissiveIntensity = 0.45 + t.flash * 1.8;
     }
 
+    // Hit sparks: every fresh flash bursts once, at the feature that
+    // flashed, in its own colour. The rising-edge table keeps one hit
+    // from bursting on every frame it spans.
+    for (let i = 0; i < RANGER_BUMPERS.length; i++) {
+      const b = G.features.bumpers[i];
+      burstOnEdge(`b${i}`, b.flash, RANGER_BUMPERS[i].x, RANGER_BUMPERS[i].y, 10, RANGER_BUMPERS[i].color);
+    }
+    for (let i = 0; i < BRASS_BUMPERS.length; i++) {
+      const b = G.features.brass[i];
+      burstOnEdge(`br${i}`, b.flash, BRASS_BUMPERS[i].x, BRASS_BUMPERS[i].y, 8, 0xd4af37);
+    }
+    burstOnEdge('mecha', G.features.mecha.flash, MECHA.x, MECHA.y, 14, 0xffb020);
+    burstOnEdge('sp1', G.features.spinner.flash, SPINNER.x, SPINNER.y, 6, 0xffd54f);
+    burstOnEdge('sp2', G.features.spinner2.flash, SPINNER2.x, SPINNER2.y, 6, 0xffd54f);
+    for (let i = 0; i < 3; i++) {
+      burstOnEdge(`t${i}`, G.features.targets[i].flash, GRUNT_TARGETS[i].x, GRUNT_TARGETS[i].y, 8, 0xb03a2e);
+      burstOnEdge(`st${i}`, G.features.sideTargets[i].flash, SIDE_TARGETS[i].x, SIDE_TARGETS[i].y, 8, 0xb03a2e);
+      burstOnEdge(`rb${i}`, G.features.royalBank[i].flash, ROYAL_BANK[i].x, ROYAL_BANK[i].y, 8, 0xffb020);
+      burstOnEdge(`star${i}`, G.features.starLanes[i].flash, STAR_LANES[i].x, STAR_LANES[i].y, 6, 0xffd54f);
+    }
+    for (let i = 0; i < GILT_LANES.length; i++) {
+      burstOnEdge(`gilt${i}`, G.features.giltLanes[i].flash, GILT_LANES[i].x, GILT_LANES[i].y, 6, 0xffd54f);
+    }
+    for (let i = 0; i < LANES.length; i++) {
+      burstOnEdge(`lane${i}`, G.features.lanes[i].flash, LANES[i].x, LANES[i].y, 6, 0xffd54f);
+    }
+    burstOnEdge('sl0', G.features.slings[0].flash, 132, 893, 8, 0xb03a2e);
+    burstOnEdge('sl1', G.features.slings[1].flash, 428, 893, 8, 0xffb020);
+    burstOnEdge('ramp', G.features.mechaRampFlash, MECHA_RAMP.mouth.x, MECHA_RAMP.mouth.y, 12, 0xb03a2e);
+    burstOnEdge('rangerRamp', G.features.rangerRampFlash, RANGER_RAMP.mouth.x, RANGER_RAMP.mouth.y, 12, 0xffb020);
+
     // Flippers follow the physics segment exactly.
     for (let i = 0; i < 2; i++) {
       const seg = flipperSegment(G.flippers[i]);
@@ -1588,6 +1750,10 @@ export function createRenderer(canvas) {
       }
       visual.mesh.position.set(WX(ball.x), y, WZ(ball.y));
       visual.mesh.scale.set(scale, scale, scale);
+      // The ball rolls: its seam turns with the velocity, so a curving
+      // ball reads as spinning, not sliding.
+      visual.mesh.rotation.x -= (ball.vy * dt) / 12;
+      visual.mesh.rotation.z += (ball.vx * dt) / 12;
       visual.hist.unshift({ x: ball.x, y: ball.y });
       if (visual.hist.length > 10) visual.hist.pop();
       for (let i = 0; i < visual.trail.length; i++) {
@@ -1615,6 +1781,15 @@ export function createRenderer(canvas) {
       chargeMat.emissive.setHSL(0.12 - charge * 0.12, 0.95, 0.55);
       holdLabel.visible = G.state === 'ready';
     }
+    // Skill meter: live only while the ball waits in the lane — the
+    // fill climbs with the charge, and the gold band is the zone.
+    if (hud.skillMeter) {
+      const showSkill = G.state === 'ready';
+      hud.skillMeter.style.display = showSkill ? 'block' : 'none';
+      if (showSkill && hud.skillFill) {
+        hud.skillFill.style.height = `${(charge * 100).toFixed(1)}%`;
+      }
+    }
 
     // ---------------------------------------------------------- DOM HUD
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
@@ -1633,6 +1808,21 @@ export function createRenderer(canvas) {
       hud.mult.style.color = multColor;
     }
     setText(hud.combo, 'combo', G.features.combo > 1 ? `COMBO  ${G.features.combo} HITS` : 'COMBO  —');
+    // Combo timer: the bar drains with the window, so the player sees
+    // the combo dying before it does.
+    if (hud.comboFill) {
+      const frac = G.features.combo > 0 ? Math.max(0, G.features.comboTimer / COMBO_WINDOW) : 0;
+      hud.comboFill.style.width = `${(frac * 100).toFixed(1)}%`;
+    }
+    // Multiplier step-up: one quick scale pulse on the number, transform
+    // only, so the step reads without moving anything else.
+    if (hud.mult && lastHud.multVal !== undefined && G.features.multiplier > lastHud.multVal && !REDUCED) {
+      hud.mult.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }],
+        { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+      );
+    }
+    lastHud.multVal = G.features.multiplier;
     // Balls: the count runs to the bought total (3 + bought, at most 6),
     // and the dots light for balls still to serve, up to the three shown.
     const ballsInGame = BALLS_PER_GAME + (G.boughtBalls || 0);
@@ -1688,19 +1878,24 @@ export function createRenderer(canvas) {
     setText(hud.marksText, 'marksText', order.marks >= 8 ? '8/8 — MEGA MODE!' : `${order.marks}/8 — finish orders to climb`);
     // Table status, right panel.
     const multiLeft = Math.max(0, G.features.jackpotUntil - G.now);
+    const royaleLeft = Math.max(0, G.features.royaleUntil - G.now);
     setText(hud.statusSave, 'statusSave', G.ballSaveUntil > G.now && G.state === 'playing' ? 'BALL SAVE — ON' : 'BALL SAVE —');
     setText(hud.statusKick, 'statusKick', G.features.kickbackArmed ? 'KICKBACK — ARMED' : 'KICKBACK —');
     setText(hud.statusMulti, 'statusMulti', multiLeft > 0 ? `MULTIBALL — ${Math.ceil(multiLeft)}s` : 'MULTIBALL —');
+    setText(hud.statusRoyale, 'statusRoyale', royaleLeft > 0 ? `GRAND ROYALE — ${Math.ceil(royaleLeft)}s` : 'GRAND ROYALE —');
     setText(hud.statusOrders, 'statusOrders', `ORDERS — ${order.completed}/12`);
     // Bottom bar: the live line under the table.
     const ballsTotal = G.balls.length + G.ballsLeft;
     const multiOn = G.features.jackpotUntil > G.now;
+    const royaleOn = G.features.royaleUntil > G.now;
     setText(
       hud.bottom,
       'bottom',
-      multiOn
-        ? `★ GRAND MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
-        : `MAHOGANY ROYALE · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
+      royaleOn
+        ? `★ GRAND ROYALE ★ · 2× POINTS · ${ballsTotal} BALLS · ORDER ${order.index + 1}/12`
+        : multiOn
+          ? `★ GRAND MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
+          : `MAHOGANY ROYALE · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
     );
     // Multiball badge: support to the banner's lead — fades in 80ms after
     // the fanfare starts, fade only, no movement.
@@ -1708,6 +1903,7 @@ export function createRenderer(canvas) {
       hud.multiball.style.display = multiOn ? 'block' : 'none';
       if (multiOn && !lastHud.multiOn) {
         lastHud.multiOn = true;
+        spawnSparks(280, 260, 24, 0xffb020);
         if (!REDUCED) {
           hud.multiball.animate(
             [{ opacity: 0 }, { opacity: 1 }],
@@ -1810,7 +2006,14 @@ export function createRenderer(canvas) {
       setText(hud.goNote, 'goNote', note);
     }
     if (hud.overlayPaused) hud.overlayPaused.style.display = G.paused && (G.state === 'playing' || G.state === 'ready') ? 'flex' : 'none';
+    // Paused shows where the game stands, so resuming is a choice:
+    // the score, the mode, and the ball in play.
+    if (G.paused && (G.state === 'playing' || G.state === 'ready')) {
+      setText(hud.pausedScore, 'pausedScore', `SCORE  ${G.score.toLocaleString()}`);
+      setText(hud.pausedMode, 'pausedMode', isTime ? 'TIME RUSH · 90 SECONDS' : `NORMAL · BALL ${ballNum} / ${ballsInGame}`);
+    }
 
+    stepSparks(dt);
     renderer.render(scene, camera);
   }
 

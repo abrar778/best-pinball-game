@@ -246,6 +246,9 @@ export const SCORES = {
   royalBank: 1500,
   ramp: 500,
   jackpot: 5000,
+  grandRoyale: 25000,
+  skillShot: 2500,
+  extraBall: 0, // the extra ball is the prize, not points
   starBonus: 1000,
   mecha: 150,
   mega: 2500,
@@ -293,3 +296,24 @@ export const ORDERS = [
 export const MULTIPLIER_MAX = 5; // combo raises the multiplier, at most 5x
 export const COMBO_WINDOW = 3.5; // seconds a combo stays alive without a hit
 export const MULTIBALL_SECONDS = 20; // jackpot window: bumpers pay double
+
+// SKILL SHOT: launch with the plunger held in the gold zone — a
+// 0.60..0.80 charge — and the hall pays 2,500 for a perfect launch.
+// Under the zone the ball is weak, over it the launch is wild, and
+// neither pays: only a held, measured launch earns the shot.
+export const SKILL_ZONE_MIN = 0.6;
+export const SKILL_ZONE_MAX = 0.8;
+export const SKILL_SHOT_SCORE = 2500;
+
+// EXTRA BALL: completing R-O-Y-A-L-E earns a fresh ball as well as the
+// 5,000 — at most two extra balls a game, so a game tops out at eight
+// balls with the three bought ones.
+export const EXTRA_BALL_MAX = 2;
+
+// GRAND ROYALE: the mode past MEGA MODE. After the 8-mark MEGA MODE,
+// every further completed order keeps counting; the twelfth completed
+// order fires GRAND ROYALE — +25,000 and thirty seconds where every
+// point on the table pays double.
+export const GRAND_ROYALE_ORDERS = 12;
+export const GRAND_ROYALE_SECONDS = 30;
+export const GRAND_ROYALE_SCORE = 25000;
