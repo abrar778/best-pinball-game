@@ -13,7 +13,7 @@
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, GILT_LANES, ROYAL_BANK, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS } from './config.js';
 import { flipperSegment } from './physics.js';
 
 const THREE = window.THREE;
@@ -82,11 +82,15 @@ function makeLabel(text, { size = 44, color = '#ffffff', glow = null, font = 'bo
   return sprite;
 }
 
-// The playfield art: polished mahogany, drawn once on a canvas and used
+// The playfield art: deep dark mahogany, drawn once on a canvas and used
 // as the table's top texture. Original art, generated at run time, no
-// image files. Long planks run down the table with grain and knots, brass
-// inlay strips edge the playfield, and gold rings mark the Grand Wheel's
-// home and the star lanes, so the table reads as a luxurious wood hall.
+// image files. Long planks run down the table with grain and knots — a
+// dark old-mahogany stain, so the wood reads rich and deep, never pale —
+// brass inlay strips edge the playfield, a marquetry band of brass
+// diamonds runs down both margins and across the gilt row, and small lit
+// gold inserts stud the bare planks, so the mid-table is never empty
+// wood. Gold rings mark the Grand Wheel's home and the star lanes, so
+// the table reads as a luxurious wood hall.
 function makePlayfieldTexture() {
   const w = 512;
   const h = 960;
@@ -95,9 +99,9 @@ function makePlayfieldTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#6b3a16');
-  base.addColorStop(0.5, '#7a4520');
-  base.addColorStop(1, '#5a2e12');
+  base.addColorStop(0, '#3a1c09');
+  base.addColorStop(0.5, '#47230e');
+  base.addColorStop(1, '#2a1305');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
   // Planks: vertical boards with a darker seam and a lighter centre.
@@ -109,12 +113,13 @@ function makePlayfieldTexture() {
   const plankW = 64;
   for (let px = 0; px < w; px += plankW) {
     const tone = 0.85 + rand() * 0.3;
-    ctx.fillStyle = `rgba(${Math.floor(122 * tone)}, ${Math.floor(69 * tone)}, ${Math.floor(32 * tone)}, 0.55)`;
+    ctx.fillStyle = `rgba(${Math.floor(72 * tone)}, ${Math.floor(40 * tone)}, ${Math.floor(17 * tone)}, 0.55)`;
     ctx.fillRect(px + 2, 0, plankW - 4, h);
-    ctx.fillStyle = 'rgba(30, 15, 4, 0.85)';
+    ctx.fillStyle = 'rgba(12, 5, 2, 0.9)';
     ctx.fillRect(px, 0, 2, h);
-    // Grain: wavy dark lines down each plank.
-    ctx.strokeStyle = 'rgba(46, 22, 6, 0.35)';
+    // Grain: wavy dark lines down each plank, strong enough to read on
+    // the dark stain.
+    ctx.strokeStyle = 'rgba(20, 9, 3, 0.5)';
     ctx.lineWidth = 1.2;
     for (let g = 0; g < 5; g++) {
       const gx = px + 8 + rand() * (plankW - 16);
@@ -132,24 +137,73 @@ function makePlayfieldTexture() {
       for (let r = 9; r > 0; r -= 3) {
         ctx.beginPath();
         ctx.ellipse(kx, ky, r * 0.8, r * 1.4, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(40, 18, 5, ${0.25 + (9 - r) * 0.04})`;
+        ctx.strokeStyle = `rgba(16, 7, 2, ${0.3 + (9 - r) * 0.05})`;
         ctx.stroke();
       }
     }
   }
-  // Warm sheen: a soft radial glow down the middle, like hall light.
+  // Warm sheen: a soft radial glow down the middle, like hall light —
+  // faint, so the mood stays dark and rich, never washed out.
   const sheen = ctx.createRadialGradient(w / 2, h * 0.42, 40, w / 2, h * 0.42, 480);
-  sheen.addColorStop(0, 'rgba(255, 214, 130, 0.14)');
+  sheen.addColorStop(0, 'rgba(255, 214, 130, 0.07)');
   sheen.addColorStop(1, 'rgba(255, 214, 130, 0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, w, h);
   // Brass inlay border around the playfield.
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.9)';
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.75)';
   ctx.lineWidth = 5;
   ctx.strokeRect(10, 10, w - 20, h - 20);
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
   ctx.lineWidth = 2;
   ctx.strokeRect(20, 20, w - 40, h - 40);
+  // Marquetry: a chain of small brass diamonds down both margins, and a
+  // brass stringer band across the gilt row, so the long planks are
+  // broken up by inlay even where no feature stands.
+  const diamond = (cx, cy, r, alpha) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(212, 175, 55, ${alpha})`;
+    ctx.fill();
+  };
+  for (let cy = 60; cy < h - 30; cy += 52) {
+    diamond(32, cy, 6, 0.55);
+    diamond(w - 32, cy, 6, 0.55);
+  }
+  // Stringer band across the gilt row (table y 700 -> canvas y ~634).
+  const giltY = (700 * h) / 1060;
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(28, giltY - 14);
+  ctx.lineTo(w - 28, giltY - 14);
+  ctx.moveTo(28, giltY + 14);
+  ctx.lineTo(w - 28, giltY + 14);
+  ctx.stroke();
+  for (let cx = 60; cx < w - 40; cx += 56) diamond(cx, giltY, 5, 0.5);
+  // Lit inserts: small gold diamonds with a soft glow, studding the bare
+  // planks of the mid-lower table — they read as lamps set into the wood.
+  const insert = (tx, ty) => {
+    const ix = (tx * w) / 560;
+    const iy = (ty * h) / 1060;
+    const glow = ctx.createRadialGradient(ix, iy, 0, ix, iy, 16);
+    glow.addColorStop(0, 'rgba(255, 213, 79, 0.35)');
+    glow.addColorStop(1, 'rgba(255, 213, 79, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(ix - 16, iy - 16, 32, 32);
+    diamond(ix, iy, 6, 0.85);
+  };
+  insert(90, 760);
+  insert(470, 760);
+  insert(90, 860);
+  insert(470, 860);
+  insert(150, 900);
+  insert(410, 900);
+  insert(70, 960);
+  insert(490, 960);
   // Gold rings painted around the Grand Wheel's home, so the centerpiece
   // reads as a grand dais even before the wheel lights up.
   ctx.beginPath();
@@ -205,21 +259,21 @@ function makeSkyTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#160b04');
-  base.addColorStop(0.45, '#2a180a');
-  base.addColorStop(0.72, '#2a1408');
-  base.addColorStop(0.88, '#3a1c0c');
-  base.addColorStop(1, '#4a2410');
+  base.addColorStop(0, '#0c0502');
+  base.addColorStop(0.45, '#1a0e05');
+  base.addColorStop(0.72, '#190d04');
+  base.addColorStop(0.88, '#221105');
+  base.addColorStop(1, '#2c1508');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
   // Lamplight clouds: soft radial blobs, low alpha, warm golds.
   const clouds = [
-    [180, 200, 260, 'rgba(255, 176, 32, 0.16)'],
-    [760, 150, 300, 'rgba(255, 213, 79, 0.14)'],
-    [520, 420, 320, 'rgba(176, 58, 46, 0.14)'],
-    [140, 560, 240, 'rgba(255, 176, 32, 0.10)'],
-    [880, 620, 260, 'rgba(212, 160, 23, 0.12)'],
-    [420, 760, 280, 'rgba(255, 213, 79, 0.07)'],
+    [180, 200, 260, 'rgba(255, 176, 32, 0.11)'],
+    [760, 150, 300, 'rgba(255, 213, 79, 0.10)'],
+    [520, 420, 320, 'rgba(176, 58, 46, 0.10)'],
+    [140, 560, 240, 'rgba(255, 176, 32, 0.07)'],
+    [880, 620, 260, 'rgba(212, 160, 23, 0.08)'],
+    [420, 760, 280, 'rgba(255, 213, 79, 0.05)'],
   ];
   for (const [cx, cy, r, color] of clouds) {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -249,7 +303,7 @@ function makeSkyTexture() {
   while (tx < w) {
     const tw = 40 + rand() * 60;
     const th = 40 + rand() * 90;
-    ctx.fillStyle = '#1a0e05';
+    ctx.fillStyle = '#120a03';
     ctx.fillRect(tx, h - th, tw, th);
     ctx.fillStyle = '#d4af37';
     ctx.fillRect(tx, h - th, tw, 5);
@@ -370,8 +424,12 @@ export function createRenderer(canvas) {
   camera.lookAt(0, 0, 120);
 
   // ---------------------------------------------------------- lights
-  scene.add(new THREE.AmbientLight(0x8a6d3f, 0.55));
-  const key = new THREE.DirectionalLight(0xffffff, 0.95);
+  // Warm but dim: the hall is a dark luxurious room, so the key light
+  // stays modest and the brass and jewels do the glowing. The ball is
+  // bright chrome-gold with its own emissive, so it still reads clearly
+  // against the dark wood.
+  scene.add(new THREE.AmbientLight(0x8a6d3f, 0.38));
+  const key = new THREE.DirectionalLight(0xffffff, 0.7);
   key.position.set(300, 900, 700);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -382,16 +440,16 @@ export function createRenderer(canvas) {
   key.shadow.camera.far = 2600;
   key.shadow.bias = -0.0006;
   scene.add(key);
-  const redLight = new THREE.PointLight(RANGER_RED, 0.7, 1100);
+  const redLight = new THREE.PointLight(RANGER_RED, 0.5, 1100);
   redLight.position.set(-220, 200, -260);
   scene.add(redLight);
-  const goldLight = new THREE.PointLight(GOLD, 0.55, 1100);
+  const goldLight = new THREE.PointLight(GOLD, 0.4, 1100);
   goldLight.position.set(220, 200, 280);
   scene.add(goldLight);
   // A soft fill light from the camera's side: with no environment map a
   // bare metal ball would reflect only darkness, so this keeps the chrome
   // ball bright from the player's viewpoint.
-  const fillLight = new THREE.PointLight(0xffffff, 0.5, 2600);
+  const fillLight = new THREE.PointLight(0xffffff, 0.35, 2600);
   fillLight.position.set(0, 480, 760);
   scene.add(fillLight);
 
@@ -461,7 +519,7 @@ export function createRenderer(canvas) {
   ];
 
   const dusk = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   dusk.scale.set(1900, 1200, 1);
   dusk.position.set(0, 260, -1400);
@@ -544,7 +602,7 @@ export function createRenderer(canvas) {
   // The cabinet: a dark slab under the playfield.
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(TABLE_W + 16, 26, TABLE_H + 16),
-    new THREE.MeshStandardMaterial({ color: 0x2a1608, metalness: 0.35, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0x1a0d03, metalness: 0.35, roughness: 0.5 }),
   );
   base.position.y = -13;
   base.receiveShadow = true;
@@ -563,11 +621,11 @@ export function createRenderer(canvas) {
   // Neon rails: one box per physics wall segment, so what you see is
   // exactly what the ball bounces off.
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0x3a2410,
+    color: 0x241505,
     roughness: 0.4,
     metalness: 0.5,
-    emissive: 0x6b4a12,
-    emissiveIntensity: 0.4,
+    emissive: 0x4a2f08,
+    emissiveIntensity: 0.3,
   });
   const railTopMat = new THREE.MeshStandardMaterial({
     color: 0xffb020,
@@ -754,7 +812,9 @@ export function createRenderer(canvas) {
     drones.push({ mesh: drone, radius: 78, speed: 0.9 - i * 0.3, phase: i * Math.PI, tilt: -0.4 });
   }
   const mechaLabel = makeLabel('GRAND WHEEL 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
-  mechaLabel.position.set(0, 8, 66);
+  // Above the wheel, not below it: the gilt lane row runs below the wheel
+  // now, and a label there would sit on top of the G-I-L-T rings.
+  mechaLabel.position.set(0, 8, -66);
   mechaGroup.add(mechaLabel);
   featureGroup.add(mechaGroup);
 
@@ -779,6 +839,30 @@ export function createRenderer(canvas) {
     group.add(label);
     featureGroup.add(group);
     laneMeshes.push({ group, mat, label });
+  }
+
+  // Gilt lanes: four gold rings across the mid-table spelling G-I-L-T.
+  // They light up one by one; all four lit is the GILT BONUS.
+  const giltLaneMeshes = [];
+  for (let i = 0; i < GILT_LANES.length; i++) {
+    const def = GILT_LANES[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x1a1030,
+      emissive: GOLD,
+      emissiveIntensity: 0.15,
+      roughness: 0.5,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(13, 3, 8, 32), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 3;
+    group.add(ring);
+    const label = makeLabel(def.letter, { size: 40, color: '#ffffff', glow: '#ffb020' });
+    label.position.y = 15;
+    group.add(label);
+    featureGroup.add(group);
+    giltLaneMeshes.push({ group, mat, label });
   }
 
   // The spinner: a bar on a post the ball spins through on its way down
@@ -889,6 +973,38 @@ export function createRenderer(canvas) {
     group.add(label);
     featureGroup.add(group);
     sideTargetMeshes.push({ group, mat, label, angle: 0 });
+  }
+
+  // The Royal Bank: three gilt drop targets in a row across the
+  // mid-table, between the low brass bumpers. They fall flat when hit
+  // and rise again; all three down is the ROYAL BANK bonus.
+  const royalBankMeshes = [];
+  for (let i = 0; i < ROYAL_BANK.length; i++) {
+    const def = ROYAL_BANK[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x6b4a12,
+      roughness: 0.3,
+      metalness: 0.6,
+      emissive: GOLD,
+      emissiveIntensity: 0.45,
+    });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(24, 32, 8), mat);
+    slab.position.y = 16;
+    slab.castShadow = true;
+    group.add(slab);
+    const eye = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 4, 2),
+      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
+    );
+    eye.position.set(0, 21, 5);
+    group.add(eye);
+    // No letter label: the bank sits between the gilt row and the
+    // spinner, and a label there would collide with both in the still.
+    // The brass slab and red eye read as a target on their own.
+    featureGroup.add(group);
+    royalBankMeshes.push({ group, mat, angle: 0 });
   }
 
   // Slingshots: wood plates with brass edges, built from the same
@@ -1393,6 +1509,22 @@ export function createRenderer(canvas) {
       const visual = laneMeshes[i];
       visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
       visual.label.material.color.set(lane.lit ? 0xffffff : 0xb8a8c8);
+    }
+    // Gilt lanes light up.
+    for (let i = 0; i < GILT_LANES.length; i++) {
+      const lane = G.features.giltLanes[i];
+      const visual = giltLaneMeshes[i];
+      visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
+      visual.label.material.color.set(lane.lit ? 0xffffff : 0xb8a8c8);
+    }
+    // Royal bank targets fall flat when hit, then rise again.
+    for (let i = 0; i < ROYAL_BANK.length; i++) {
+      const t = G.features.royalBank[i];
+      const visual = royalBankMeshes[i];
+      const targetAngle = t.down ? -1.35 : 0;
+      visual.angle += (targetAngle - visual.angle) * Math.min(1, dt * 14);
+      visual.group.rotation.x = visual.angle;
+      visual.mat.emissiveIntensity = 0.45 + t.flash * 1.8;
     }
     // Gilt targets fall flat when hit, then rise again.
     for (let i = 0; i < 3; i++) {

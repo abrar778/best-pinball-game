@@ -13,6 +13,8 @@ import {
   SPINNER,
   SPINNER2,
   STAR_LANES,
+  GILT_LANES,
+  ROYAL_BANK,
   LANES,
   GRUNT_TARGETS,
   SIDE_TARGETS,
@@ -43,6 +45,12 @@ export function makeFeatures() {
     letters: [false, false, false, false, false, false],
     morphPaid: false, // ROYALE MODE paid for this round of letters
     starLanes: STAR_LANES.map((r) => ({ ...r, lit: false, flash: 0 })),
+    // Gilt lanes: four rings spelling G-I-L-T across the mid-table.
+    giltLanes: GILT_LANES.map((r) => ({ ...r, lit: false, flash: 0 })),
+    // The Royal Bank: three drop targets in a row, mid-table.
+    royalBank: ROYAL_BANK.map((t) => ({ ...t, down: false, flash: 0, riseIn: 0 })),
+    giltCompletions: 0, // how many times the gilt lanes have banked
+    royalBankCompletions: 0, // how many times the royal bank has paid
     lanes: LANES.map((r) => ({ ...r, lit: false, flash: 0 })),
     targets: GRUNT_TARGETS.map((t) => ({ ...t, down: false, flash: 0 })),
     sideTargets: SIDE_TARGETS.map((t) => ({ ...t, down: false, flash: 0, riseIn: 0 })),
@@ -89,6 +97,8 @@ export function makeFeatures() {
       rangerRamp: 0,
       mecha: 0,
       spinner: 0,
+      gilt: 0,
+      royalBank: 0,
       jackpot: 0,
       multiball: 0,
     },
@@ -224,6 +234,15 @@ export function tickFeatures(features, dt, now, playing) {
   for (const b of features.bumpers) b.flash = Math.max(0, b.flash - dt * 3);
   for (const b of features.brass) b.flash = Math.max(0, b.flash - dt * 3);
   for (const r of features.starLanes) r.flash = Math.max(0, r.flash - dt * 3);
+  for (const r of features.giltLanes) r.flash = Math.max(0, r.flash - dt * 3);
+  // Royal bank targets rise again a beat after they fall.
+  for (const t of features.royalBank) {
+    t.flash = Math.max(0, t.flash - dt * 3);
+    if (t.down) {
+      t.riseIn -= dt;
+      if (t.riseIn <= 0) t.down = false;
+    }
+  }
   for (const r of features.lanes) r.flash = Math.max(0, r.flash - dt * 3);
   for (const t of features.targets) t.flash = Math.max(0, t.flash - dt * 3);
   // Side targets rise again a beat after they fall.
@@ -355,6 +374,26 @@ export function featureHits(ball, features, now) {
     }
   }
 
+  // Gilt lanes: light all four for the GILT BONUS, then they switch
+  // off for the next round.
+  for (const lane of features.giltLanes) {
+    if (!lane.lit) {
+      const d = Math.hypot(ball.x - lane.x, ball.y - lane.y);
+      if (d < lane.r + 11) {
+        lane.lit = true;
+        lane.flash = 1;
+        registerHit(features, now);
+        features.counts.gilt += 1;
+        events.push({ type: 'rollover', points: SCORES.rollover * features.multiplier, x: lane.x, y: lane.y });
+        if (features.giltLanes.every((l) => l.lit)) {
+          features.giltCompletions += 1;
+          for (const other of features.giltLanes) other.lit = false;
+          events.push({ type: 'gilt', points: SCORES.giltBonus, x: 280, y: 700 });
+        }
+      }
+    }
+  }
+
   // Rollover lanes: light both for the LANE BONUS, then they switch off.
   for (const lane of features.lanes) {
     if (!lane.lit) {
@@ -381,6 +420,27 @@ export function featureHits(ball, features, now) {
       registerHit(features, now);
       features.counts.sideTarget += 1;
       events.push({ type: 'target', points: SCORES.target * features.multiplier, x: target.x, y: target.y });
+    }
+  }
+
+  // The Royal Bank: three drop targets in a row, mid-table. Knock all
+  // three down for the ROYAL BANK bonus; they pop back up, ready for
+  // the next round.
+  for (const target of features.royalBank) {
+    if (!target.down && collideCircle(ball, target, 60)) {
+      target.down = true;
+      target.flash = 1;
+      target.riseIn = 2.5;
+      registerHit(features, now);
+      features.counts.royalBank += 1;
+      events.push({ type: 'target', points: SCORES.target * features.multiplier, x: target.x, y: target.y });
+      if (features.royalBank.every((t) => t.down)) {
+        features.royalBankCompletions += 1;
+        events.push({ type: 'royalBank', points: SCORES.royalBank, x: 280, y: 745 });
+        features.royalBank.forEach((t) => {
+          t.down = false;
+        });
+      }
     }
   }
 

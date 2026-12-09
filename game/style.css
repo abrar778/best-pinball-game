@@ -16,8 +16,8 @@
   --cream: #f5eeda;
   --muted: #c9b18a;
   --burgundy: #b03a2e;
-  --wood-dark: #1c0f06;
-  --wood-panel: #2a180a;
+  --wood-dark: #120a03;
+  --wood-panel: #1a0e04;
 }
 
 html,
@@ -27,7 +27,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(1000px 800px at 50% 20%, #2a180a 0%, #120801 70%);
+  background: radial-gradient(1000px 800px at 50% 20%, #1a0e04 0%, #0a0501 70%);
 }
 
 #stage {
@@ -40,7 +40,7 @@ body {
   transform-origin: center center;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #241407 0%, #1c0f06 50%, #160b04 100%);
+  background: linear-gradient(180deg, #170c03 0%, #120a03 50%, #0c0501 100%);
   font-family: 'Trebuchet MS', Verdana, sans-serif;
   color: var(--cream);
   user-select: none;
@@ -56,7 +56,7 @@ body {
   justify-content: space-between;
   box-sizing: border-box;
   padding: 6px 18px;
-  background: linear-gradient(180deg, #3a2410 0%, #241407 100%);
+  background: linear-gradient(180deg, #241505 0%, #170c03 100%);
   border-bottom: 3px solid #8a6d1f;
 }
 
@@ -129,7 +129,7 @@ body {
   height: 14px;
   border-radius: 50%;
   margin: 0 5px;
-  background: #241a10;
+  background: #160c04;
   border: 1px solid #8a6d1f;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
@@ -174,7 +174,7 @@ body {
   height: 1088px;
   flex: none;
   background:
-    linear-gradient(90deg, #1c0f06 0%, #241407 12%, #120801 50%, #241407 88%, #1c0f06 100%);
+    linear-gradient(90deg, #120a03 0%, #170c03 12%, #0a0501 50%, #170c03 88%, #120a03 100%);
   display: flex;
   justify-content: center;
 }
@@ -196,7 +196,7 @@ canvas#game {
   justify-content: space-between;
   box-sizing: border-box;
   padding: 8px 18px;
-  background: linear-gradient(180deg, #241407 0%, #1c0f06 100%);
+  background: linear-gradient(180deg, #170c03 0%, #120a03 100%);
   border-top: 3px solid #8a6d1f;
   text-align: center;
 }
@@ -238,7 +238,7 @@ canvas#game {
   line-height: 28px;
   border-radius: 6px;
   margin: 0 3px;
-  background: #241a10;
+  background: #160c04;
   border: 2px solid #8a6d1f;
   color: #8a7a5a;
   font-size: 15px;
@@ -261,7 +261,7 @@ canvas#game {
   width: 16px;
   height: 20px;
   margin: 0 3px;
-  background: #241a10;
+  background: #160c04;
   border: 1px solid #8a6d1f;
   border-radius: 3px;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
@@ -324,7 +324,7 @@ canvas#game {
   width: 520px;
   box-sizing: border-box;
   padding: 20px 16px;
-  background: rgba(20, 10, 3, 0.88);
+  background: rgba(12, 6, 2, 0.9);
   border: 3px solid #8a6d1f;
   border-radius: 16px;
   text-align: center;
@@ -353,7 +353,7 @@ canvas#game {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(18, 8, 1, 0.88);
+  background: rgba(10, 5, 1, 0.9);
   text-align: center;
   z-index: 5;
   cursor: pointer;

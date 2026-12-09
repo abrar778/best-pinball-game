@@ -160,6 +160,14 @@ export function makeGame(canvas) {
           audio.starBonus();
           showBanner('STAR BONUS', '+1,000 — all three stars lit', '#ffb020', 2);
           break;
+        case 'gilt':
+          audio.starBonus();
+          showBanner('GILT BONUS', '+1,000 — G-I-L-T all lit', '#ffb020', 2);
+          break;
+        case 'royalBank':
+          audio.starBonus();
+          showBanner('ROYAL BANK', '+1,500 — all three royal targets down', '#ffb020', 2.5);
+          break;
         case 'laneBonus':
           audio.starBonus();
           showBanner('LANE BONUS', 'Both lanes lit — +750', '#ffb020', 2);
@@ -418,6 +426,10 @@ export function makeGame(canvas) {
       G.features.bumpers[3].flash = 1;
       G.features.letters[0] = true;
       G.features.starLanes[0].lit = true;
+      G.features.giltLanes[0].lit = true;
+      G.features.giltLanes[1].lit = true;
+      G.features.royalBank[0].down = true;
+      G.features.royalBank[0].flash = 1;
       G.features.mechaRings = 1;
       G.features.modes.ramp.progress = 1;
       G.features.order.index = 2;
@@ -446,6 +458,12 @@ export function makeGame(canvas) {
       G.features.starLanes.forEach((r) => {
         r.lit = true;
       });
+      G.features.giltLanes.forEach((r) => {
+        r.lit = true;
+      });
+      G.features.royalBank[0].down = true;
+      G.features.royalBank[1].down = true;
+      G.features.royalBank[1].flash = 1;
       G.features.mechaRings = 3;
       G.features.kickbackArmed = true;
       G.features.modes.ramp.progress = 3;

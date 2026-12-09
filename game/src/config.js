@@ -108,10 +108,14 @@ export const RANGER_BUMPERS = [
 export const RANGER_LETTERS = ['R', 'O', 'Y', 'A', 'L', 'E'];
 
 // Brass bumpers: a second, lower pair with no letter — pure points, 150 a
-// hit, so the middle of the table never goes quiet.
+// hit, so the middle of the table never goes quiet — plus a third pair
+// low on the table, flanking the spinner, so the mid-lower table stays
+// alive too.
 export const BRASS_BUMPERS = [
   { x: 150, y: 430, r: 22, score: 150 },
   { x: 410, y: 430, r: 22, score: 150 },
+  { x: 120, y: 745, r: 20, score: 150 },
+  { x: 440, y: 745, r: 20, score: 150 },
 ];
 
 // The Grand Wheel: a great brass disc at the middle of the table, the
@@ -124,6 +128,25 @@ export const MECHA = { x: 280, y: 640, r: 34, score: 150, megaScore: 2500 };
 // spins freely, so neither ever blocks the ball.
 export const SPINNER = { x: 280, y: 790, r: 14, score: 100, cooldown: 0.4 };
 export const SPINNER2 = { x: 280, y: 885, r: 14, score: 100, cooldown: 0.4 };
+
+// Gilt lanes: four glowing rings across the mid-table, spelling G-I-L-T.
+// Light all four for the GILT BONUS. They sit between the wheel and the
+// spinner, so the long bare stretch of planks has a row of lights to aim at.
+export const GILT_LANES = [
+  { x: 160, y: 700, r: 13, letter: 'G' },
+  { x: 240, y: 700, r: 13, letter: 'I' },
+  { x: 320, y: 700, r: 13, letter: 'L' },
+  { x: 400, y: 700, r: 13, letter: 'T' },
+];
+
+// The Royal Bank: three gilt drop targets in a row across the mid-table,
+// between the low brass bumpers. Knock all three down for the ROYAL BANK
+// bonus; they pop back up, ready for the next round.
+export const ROYAL_BANK = [
+  { x: 200, y: 745, r: 13 },
+  { x: 280, y: 745, r: 13 },
+  { x: 360, y: 745, r: 13 },
+];
 
 // Star lanes: three glowing rings across the top. Light all three for
 // the STAR BONUS.
@@ -207,6 +230,8 @@ export const SCORES = {
   rollover: 150,
   laneBonus: 750,
   target: 250,
+  giltBonus: 1000,
+  royalBank: 1500,
   ramp: 500,
   jackpot: 5000,
   starBonus: 1000,
