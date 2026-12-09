@@ -24,6 +24,18 @@ export const WALL_BOUNCE = 0.35; // wall restitution
 export const AIR_DRAG = 0.12; // per second, keeps long flights honest
 
 export const BALLS_PER_GAME = 3;
+
+// TIME RUSH: beat the clock instead of the ball count. Ninety seconds
+// on the clock; balls are free while it runs, and the game ends only
+// when the time runs out.
+export const TIME_RUSH_SECONDS = 90;
+
+// BUY BALL: spend points for one more ball, mid-game. It costs 5,000
+// points a ball, at most 3 bought a game — so a game tops out at 6
+// balls. The hall sells balls, not wins: buying never pays for itself
+// unless the player scores with the ball.
+export const BUY_BALL_COST = 5000;
+export const BUY_BALL_MAX = 3;
 // Launch speeds. The ball climbs ~940px from the plunger to the arch
 // chord at the top (y ~95) and must arrive there moving: at 1,760 it
 // arrives near -550 px/s and banks left over the divider into the

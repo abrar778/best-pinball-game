@@ -156,6 +156,19 @@ export function makeAudio() {
       noise({ dur: 0.3, vol: 0.2, freq: 500 });
       tone({ type: 'sine', from: 90, to: 420, dur: 0.28, vol: 0.14 });
     },
+    buy() {
+      // A bought ball: a bright coin arpeggio, gold on top.
+      [1319, 1568, 2093].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.14, vol: 0.2, when: i * 0.06 }));
+    },
+    denied() {
+      // A refused buy: one low buzz, flat and short.
+      tone({ type: 'square', from: 160, to: 110, dur: 0.16, vol: 0.14 });
+    },
+    modeSwitch() {
+      // Switching NORMAL / TIME RUSH: two soft chimes, up or down.
+      tone({ type: 'triangle', from: 880, dur: 0.1, vol: 0.16 });
+      tone({ type: 'triangle', from: 1175, dur: 0.12, vol: 0.16, when: 0.07 });
+    },
     drain() {
       // Falling into the villain pit: a long tone sliding down to nothing.
       tone({ type: 'sine', from: 500, to: 50, dur: 0.5, vol: 0.2 });

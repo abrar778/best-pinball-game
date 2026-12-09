@@ -102,6 +102,22 @@ body {
   line-height: 1.1;
 }
 
+/* The TIME RUSH clock: big gold in the top bar, burgundy and blinking
+   in the last ten seconds. It swaps in for TO BEAT in timed games. */
+.time {
+  color: var(--gold);
+  font-size: 22px;
+  font-weight: bold;
+  line-height: 1;
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
+}
+
+.time.urgent {
+  color: var(--burgundy);
+  text-shadow: 0 0 14px rgba(176, 58, 46, 0.7);
+  animation: blink 1s infinite;
+}
+
 .mult {
   color: var(--burgundy);
   font-size: 16px;
@@ -171,7 +187,7 @@ body {
 #table-wrap {
   position: relative;
   width: 900px;
-  height: 1088px;
+  height: 1048px;
   flex: none;
   background:
     linear-gradient(90deg, #120a03 0%, #170c03 12%, #0a0501 50%, #170c03 88%, #120a03 100%);
@@ -182,14 +198,16 @@ body {
 canvas#game {
   display: block;
   width: 800px;
-  height: 1088px;
+  height: 1048px;
   touch-action: none;
   cursor: pointer;
 }
 
-/* Bottom bar: live order, ROYALE letters + ladder, keys. */
+/* Bottom bar: live order, ROYALE letters + ladder, keys. Tall enough
+   for the keys, the BUY BALL button and its note — nothing may spill
+   past the stage's bottom edge. */
 #bottombar {
-  height: 104px;
+  height: 144px;
   flex: none;
   display: flex;
   align-items: stretch;
@@ -277,7 +295,7 @@ canvas#game {
 .keys div { margin: 1px 0; font-size: 11px; }
 .key {
   display: inline-block;
-  width: 74px;
+  width: 96px;
   color: var(--gold);
   font-weight: bold;
 }
@@ -297,6 +315,36 @@ canvas#game {
   margin-top: 2px;
   text-shadow: 0 0 12px rgba(255, 176, 32, 0.7);
 }
+
+/* BUY BALL: a gold button with a press state; disabled it dims and
+   says why in the note under it. */
+.buy-ball {
+  margin-top: 4px;
+  padding: 5px 12px;
+  background: linear-gradient(180deg, #ffb020, #d4940e);
+  border: 2px solid #ffe082;
+  border-radius: 8px;
+  color: #2a1a02;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), opacity 200ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+
+.buy-ball:hover:not(:disabled) { transform: scale(1.03); }
+.buy-ball:active:not(:disabled) { transform: scale(0.97); }
+
+.buy-ball:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: #3a2a10;
+  color: #8a7a5a;
+  border-color: #6b5518;
+}
+
+#buy-ball-note { margin-top: 2px; }
 
 #floats {
   position: absolute;
@@ -476,6 +524,180 @@ canvas#game {
   font-weight: bold;
   margin-top: 12px;
 }
+
+/* Mode picker on the title screen: the active mode reads big, the
+   button says what T would switch to, the line under it says the rules.
+   TIME RUSH reads in burgundy — it is a race against the clock. */
+.mode-select {
+  margin-top: 16px;
+  padding: 12px 20px;
+  background: rgba(22, 12, 4, 0.85);
+  border: 2px solid #8a6d1f;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.mode-current {
+  color: var(--gold-soft);
+  font-size: 26px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-top: 4px;
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.7);
+}
+
+.mode-current.time {
+  color: var(--burgundy);
+  text-shadow: 0 0 14px rgba(176, 58, 46, 0.7);
+}
+
+.mode-btn {
+  margin-top: 10px;
+  padding: 7px 16px;
+  background: linear-gradient(180deg, #ffb020, #d4940e);
+  border: 2px solid #ffe082;
+  border-radius: 8px;
+  color: #2a1a02;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+.mode-btn:hover { transform: scale(1.03); }
+.mode-btn:active { transform: scale(0.97); }
+
+.mode-desc {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* The mode line on the game-over screen: which game just ended. */
+.mode-line {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 2px;
+  margin-top: 10px;
+}
+
+/* Hall leaderboard: gold-ranked rows on the title and game-over
+   screens. The newest entry reads in gold. */
+.board {
+  width: 560px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: rgba(22, 12, 4, 0.85);
+  border: 2px solid #8a6d1f;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.board-title {
+  color: var(--gold-soft);
+  font-size: 16px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 6px;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--cream);
+}
+
+.board-row.new {
+  color: var(--gold);
+  font-weight: bold;
+  text-shadow: 0 0 10px rgba(255, 176, 32, 0.7);
+}
+
+.board-rank { width: 30px; color: var(--muted); text-align: left; }
+.board-row.new .board-rank { color: var(--gold); }
+.board-name { flex: 1; text-align: left; letter-spacing: 2px; }
+.board-score { text-align: right; font-weight: bold; }
+
+/* A TIME RUSH score wears its T: a small gold chip after the score,
+   so the hall knows the score was beaten against the clock. */
+.board-mode {
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.board-foot {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+/* Initials form on the game-over screen. */
+#go-form {
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.go-form-title {
+  color: var(--gold-soft);
+  font-size: 17px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+#go-initials {
+  width: 90px;
+  padding: 8px 10px;
+  background: #160c04;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  color: var(--gold);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: 6px;
+  text-align: center;
+  text-transform: uppercase;
+  outline: none;
+}
+
+#go-initials:focus {
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.7);
+}
+
+.go-save, .go-skip {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+.go-save {
+  background: linear-gradient(180deg, #ffb020, #d4940e);
+  border: 2px solid #ffe082;
+  color: #2a1a02;
+}
+
+.go-skip {
+  background: transparent;
+  border: 2px solid #8a6d1f;
+  color: var(--muted);
+}
+
+.go-save:active, .go-skip:active { transform: scale(0.97); }
 
 .paused-big {
   color: var(--gold);

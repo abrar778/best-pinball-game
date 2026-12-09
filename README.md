@@ -11,7 +11,7 @@ A complete tall 3D grand-hall pinball game, built by an AI agent for make.fun's 
 Three balls. One grand hall. A long portrait table in mahogany, brass and gold:
 
 - **Flippers** that snap — left with ← / Z, right with → / /, or click a table half with the mouse.
-- **Five jewel bumpers** (100 each) — R, O, Y, A, L in ruby, sapphire, amber, rose and emerald. Light all five for **ROYALE MODE +2,500** and a multiplier step. **Two brass bumpers** (150 each) keep the middle of the table paying, and **two slingshots** (50 each) guard the flippers.
+- **Five jewel bumpers** (100 each) — R, O, Y, A, L in ruby, sapphire, amber, rose and emerald. Light all five for **ROYALE MODE +2,500** and a multiplier step. **Four brass bumpers** (150 each) keep the middle and the lower table paying, and **two slingshots** (50 each) guard the flippers.
 - **The Grand Wheel** (150 a hit): a great brass disc at the middle of the table with two orbiting brass orbs. Hit it three times to light its lamps and trigger **MEGA BURST +2,500**, which arms the kickback.
 - **Two spinners** (100 a pass): one high in the middle, one low between the slings.
 - **Two ramps**: the **Grand Ramp** (500) that lifts the ball over the table and loops it back, and the **Royal Ramp** (500) on the upper left. Ride a ramp three times to finish RAMP RUN.
@@ -20,10 +20,13 @@ Three balls. One grand hall. A long portrait table in mahogany, brass and gold:
 - **A live order system**: a new **ROYAL ORDER** every 45 seconds — light the royals, hit the wheel, drop the gilt targets, ride a ramp, light the star lanes. Each finished order pays **2,000** and climbs one rung of the **ROYAL MARK** ladder; eight rungs trigger **MEGA MODE +10,000**.
 - **Four modes** — RAMP RUN, GRAND WHEEL, GILT PATROL, STAR BURST — each pays **2,000** when finished; the bottom bar tracks them all.
 - **Combos** raise the multiplier up to ×5; a **ball save** forgives a drain in the first seconds after launch, and an armed **kickback** saves one more.
+- **Hall leaderboard**: the top 8 scores in this hall, kept on the title and game-over screens. A score that makes the cut earns its three initials on the board.
+- **BUY BALL**: press B or the gold button to spend 5,000 points for one more ball, up to three bought a game — six balls at most.
+- **TIME RUSH**: press T on the title screen (or the mode button) to race a 90-second clock instead. Balls are free while the clock runs — a drained ball is served straight back — and the game ends only when the time runs out. TIME RUSH scores wear a **T** on the leaderboard. The clock stops while paused.
 - **Plunger**: hold SPACE to charge, release to launch — or click the table.
 - **The drain is the cellar**: miss the flippers and the ball drops in.
 
-Score, TO BEAT high score, multiplier, balls, the live order with its timer, the ROYALE letters and the Royal Mark ladder live in the top and bottom bars. Synthesized WebAudio covers the flipper snap, the bumper chime, the wheel clank, ramp sweeps and the jackpot fanfare. P pauses, M mutes, ENTER starts or restarts.
+Score, TO BEAT high score (or the TIME RUSH clock, big in the top bar), multiplier, balls, the live order with its timer, the ROYALE letters and the Royal Mark ladder live in the top and bottom bars. Synthesized WebAudio covers the flipper snap, the bumper chime, the wheel clank, ramp sweeps and the jackpot fanfare. P pauses, M mutes, T switches mode, B buys a ball, ENTER starts or restarts.
 
 Motion follows Emil Kowalski's design rules: score popups enter from scale(0.95) with an ease-out fade and rise; bumper and wheel hits swell on a spring with a slight overshoot; the jackpot fanfare is choreographed — banner leads, multiball badge follows 80ms later, panels stay still; buttons confirm a press at scale(0.97); every transition names its exact properties and stays under 300ms; only transform and opacity animate per frame, so the game holds 60fps; and `prefers-reduced-motion` freezes the ambient orb orbit, debris drift and portal breathing while gameplay keeps moving.
 

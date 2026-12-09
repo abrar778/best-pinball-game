@@ -13,11 +13,15 @@ import {
   PLUNGE_MIN,
   PLUNGE_MAX,
   BALLS_PER_GAME,
+  BUY_BALL_COST,
+  BUY_BALL_MAX,
+  TIME_RUSH_SECONDS,
   BALL_SAVE_SECONDS,
   MULTIBALL_SECONDS,
   ORDERS,
   ORDER_SECONDS,
 } from './config.js';
+import { MODES, canBuyBall, drainOutcome, nextTimeLeft } from './modes.js';
 import {
   makeBall,
   makeFlipper,
@@ -31,6 +35,7 @@ import { makeFeatures, featureHits, tickFeatures, modesDone } from './table.js';
 import { makeAudio } from './audio.js';
 import { makeInput } from './input.js';
 import { createRenderer } from './render.js';
+import { loadBoard, qualifies, addEntry } from './leaderboard.js';
 
 // A tiny seeded random, so the screenshot shots are the same every run.
 function mulberry32(seed) {
@@ -70,11 +75,19 @@ export function makeGame(canvas) {
   const G = {
     state: 'title', // title | ready | playing | gameover
     paused: false,
+    mode: MODES.NORMAL, // normal | time — NORMAL: three balls; TIME RUSH: 90 seconds, free balls
+    timeLeft: TIME_RUSH_SECONDS, // the TIME RUSH clock, seconds; counts down only while playing
+    endReason: null, // 'time' when the clock ended the game, 'balls' when the balls ran out
     now: 0,
     score: 0,
     highScore: loadHighScore(),
     ballsLeft: BALLS_PER_GAME, // balls still to serve, not counting live ones
     balls: [],
+    boughtBalls: 0, // balls bought mid-game, at most BUY_BALL_MAX
+    board: loadBoard(), // the hall leaderboard, top 8, local only
+    boardVersion: 0, // bumps when the board changes, so the HUD repaints it
+    pendingEntry: null, // a score that made the board but has no initials yet
+    lastEntry: null, // the saved entry, with its rank, for the highlight
     flippers: [makeFlipper(LEFT_FLIPPER), makeFlipper(RIGHT_FLIPPER)],
     features: makeFeatures(),
     floats: [],
@@ -110,10 +123,66 @@ export function makeGame(canvas) {
     G.banner = null;
     G.balls = [];
     G.ballsLeft = BALLS_PER_GAME;
+    G.boughtBalls = 0;
+    G.timeLeft = TIME_RUSH_SECONDS;
+    G.endReason = null;
+    G.pendingEntry = null;
+    G.lastEntry = null;
     G.ballSaveUntil = 0;
     G.paused = false;
     serveBall();
     audio.start();
+  }
+
+  // TIME RUSH / NORMAL: the mode is picked on the title screen (or the
+  // game-over screen) with T or the mode button, and the game restarts
+  // in whichever mode is selected. Never mid-game — the clock and the
+  // balls are the game's whole shape, and they do not change halfway.
+  function toggleMode() {
+    if (G.state !== 'title' && G.state !== 'gameover') return false;
+    G.mode = G.mode === MODES.TIME ? MODES.NORMAL : MODES.TIME;
+    audio.modeSwitch();
+    return true;
+  }
+
+  // BUY BALL: spend 5,000 points for one more ball, mid-game. The hall
+  // sells balls, not wins — the ball still has to be earned with. It
+  // only works while a game is live, only while the player can pay, and
+  // only three times a game, so a game tops out at six balls. It never
+  // works in TIME RUSH: balls are already free while the clock runs.
+  function buyBall() {
+    const check = canBuyBall(G.mode, G.state, G.paused, G.score, G.boughtBalls);
+    if (!check.ok) {
+      if (check.why === 'time') {
+        audio.denied();
+        showBanner('BUY BALL OFF IN TIME RUSH', 'Balls are free while the clock runs', '#9fb8c8', 1.8);
+      } else if (check.why === 'cap') {
+        audio.denied();
+        showBanner('NO MORE BOUGHT BALLS', 'Three bought balls a game, at most', '#9fb8c8', 1.8);
+      } else if (check.why === 'broke') {
+        audio.denied();
+        showBanner('NOT ENOUGH POINTS', `BUY BALL costs ${BUY_BALL_COST.toLocaleString()} — keep scoring`, '#9fb8c8', 1.8);
+      }
+      return false;
+    }
+    G.score -= BUY_BALL_COST;
+    G.boughtBalls += 1;
+    G.ballsLeft += 1;
+    audio.buy();
+    showBanner('★ EXTRA BALL BOUGHT ★', `+1 ball — ${BUY_BALL_COST.toLocaleString()} points`, '#ffb020', 2.2);
+    return true;
+  }
+
+  // A score that made the top eight earns its initials: the game-over
+  // screen asks for them, and this saves the entry on the board.
+  function saveLeaderboardEntry(name) {
+    if (!G.pendingEntry) return null;
+    const result = addEntry(G.board, name, G.pendingEntry.score, G.mode);
+    G.board = result.board;
+    G.lastEntry = { ...result.entry, rank: result.rank };
+    G.pendingEntry = null;
+    G.boardVersion += 1;
+    return result;
   }
 
   function launchBall(charge) {
@@ -234,6 +303,14 @@ export function makeGame(canvas) {
     G.stuck.delete(ball);
     audio.drain();
     if (G.balls.length > 0) return; // multiball: the game goes on
+    if (drainOutcome(G.mode, G.timeLeft) === 'reserve') {
+      // TIME RUSH: the clock ends the game, not the balls — the hall
+      // serves a fresh ball and play goes on while time remains.
+      showBanner('BALL BACK', 'The clock runs on — a fresh ball is served', '#ffb020', 2);
+      G.ballsLeft += 1;
+      serveBall();
+      return;
+    }
     if (G.ballSaveUntil > G.now) {
       // The ball save forgives this drain: a fresh ball, no ball lost.
       showBanner('BALL SAVED', 'The hall gives it back', '#b03a2e', 2);
@@ -256,11 +333,15 @@ export function makeGame(canvas) {
     }
   }
 
-  function endGame() {
+  function endGame(reason) {
     G.state = 'gameover';
+    G.endReason = reason === 'time' ? 'time' : 'balls';
     if (G.score > G.highScore) {
       G.highScore = G.score;
       saveHighScore(G.highScore);
+    }
+    if (qualifies(G.board, G.score)) {
+      G.pendingEntry = { score: G.score };
     }
     audio.gameOver();
   }
@@ -297,6 +378,18 @@ export function makeGame(canvas) {
       return;
     }
     if (G.state !== 'playing') return;
+
+    // TIME RUSH: the clock runs only while the ball is live — never in
+    // the plunger lane, never while paused (step returns early there).
+    // When it hits zero the game is over, whatever the balls say.
+    if (G.mode === MODES.TIME) {
+      G.timeLeft = nextTimeLeft(G.timeLeft, dt);
+      if (G.timeLeft <= 0) {
+        G.timeLeft = 0;
+        endGame('time');
+        return;
+      }
+    }
 
     const substeps = 3;
     const sdt = dt / substeps;
@@ -373,6 +466,12 @@ export function makeGame(canvas) {
       const muted = audio.toggleMute();
       showBanner(muted ? 'SOUND OFF' : 'SOUND ON', '', '#e8e4d8', 1.2);
     },
+    onBuyBall() {
+      buyBall();
+    },
+    onToggleMode() {
+      toggleMode();
+    },
     onNudge() {
       for (const ball of G.balls) {
         ball.vx += (Math.random() - 0.5) * 140;
@@ -391,6 +490,40 @@ export function makeGame(canvas) {
       }
     },
   });
+
+  // The BUY BALL button in the bottom bar and the initials form on the
+  // game-over screen: plain DOM, wired once, acting through the same
+  // functions the keyboard reaches.
+  const buyBtn = document.getElementById('buy-ball');
+  if (buyBtn) {
+    buyBtn.addEventListener('click', () => {
+      audio.unlock();
+      buyBall();
+    });
+  }
+  // The mode switch on the title screen: T or a click, same result.
+  const modeBtn = document.getElementById('mode-toggle');
+  if (modeBtn) {
+    modeBtn.addEventListener('click', () => {
+      audio.unlock();
+      toggleMode();
+    });
+  }
+  const goForm = document.getElementById('go-form');
+  if (goForm) {
+    goForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('go-initials');
+      saveLeaderboardEntry(input ? input.value : 'YOU');
+      if (input) input.blur();
+    });
+    const skip = document.getElementById('go-skip');
+    if (skip) {
+      skip.addEventListener('click', () => {
+        G.pendingEntry = null;
+      });
+    }
+  }
 
   let last = performance.now();
   function frame(nowMs) {
@@ -417,6 +550,10 @@ export function makeGame(canvas) {
     if (shot === 'title') return;
     startGame();
     if (shot === 'play') {
+      // The action shot plays TIME RUSH, so the HUD clock is on show:
+      // 73 seconds left reads 01:13, big in the top bar.
+      G.mode = MODES.TIME;
+      G.timeLeft = 73;
       G.score = 12450;
       G.highScore = 10000000;
       G.features.combo = 10;
@@ -486,11 +623,23 @@ export function makeGame(canvas) {
       G.ballSaveUntil = 0;
       showBanner('★ GRAND JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#b03a2e', 30);
     } else if (shot === 'gameover') {
+      // The game-over shot is a TIME RUSH ending: the clock ran out,
+      // the big text reads TIME UP, and the saved entry wears its T.
+      G.mode = MODES.TIME;
+      G.endReason = 'time';
       G.score = 64230;
       G.highScore = 64230;
       G.balls = [];
       G.ballsLeft = 0;
       G.state = 'gameover';
+      // The shot shows the board the way a player sees it: the final
+      // score made the top eight, so it is saved as YOU and highlighted.
+      if (qualifies(G.board, G.score)) {
+        const result = addEntry(G.board, 'YOU', G.score, 'time');
+        G.board = result.board;
+        G.lastEntry = { ...result.entry, rank: result.rank };
+        G.boardVersion += 1;
+      }
     }
   }
 
@@ -508,13 +657,31 @@ export function makeGame(canvas) {
     setScore(n) {
       G.score = n;
     },
+    buyBall,
+    toggleMode,
+    setTimeLeft(n) {
+      G.timeLeft = n;
+    },
+    saveEntry(name) {
+      return saveLeaderboardEntry(name);
+    },
+    board() {
+      return G.board.map((e) => ({ ...e }));
+    },
     state() {
       const order = G.features.order;
       return {
         state: G.state,
+        mode: G.mode,
+        timeLeft: G.timeLeft,
+        endReason: G.endReason,
         score: G.score,
         balls: G.balls.length,
         ballsLeft: G.ballsLeft,
+        boughtBalls: G.boughtBalls,
+        ballsTotal: BALLS_PER_GAME + G.boughtBalls,
+        pendingEntry: G.pendingEntry ? { ...G.pendingEntry } : null,
+        boardVersion: G.boardVersion,
         multiplier: G.features.multiplier,
         jackpotArmed: G.features.jackpotArmed,
         kickbackArmed: G.features.kickbackArmed,

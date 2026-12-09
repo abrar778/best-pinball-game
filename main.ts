@@ -2,7 +2,7 @@
 // "Make the best pinball game" (competition best-pinball-game-20261208-1600).
 //
 // A tall 3D grand-hall pinball table in mahogany, brass and gold — five
-// jewel bumpers, two brass bumpers, a great spinning Grand Wheel
+// jewel bumpers, four brass bumpers, a great spinning Grand Wheel
 // centerpiece with orbiting brass orbs, a Grand Ramp and a Royal Ramp,
 // two spinners, star lanes, rollover lanes, gilt targets on both walls,
 // a cellar drain, four modes, a live order system with a 45s timer, a

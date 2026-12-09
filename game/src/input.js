@@ -27,6 +27,9 @@ export function makeInput(canvas, hooks) {
   }
 
   function keyDown(e) {
+    // Typing initials into the leaderboard form is not gameplay: while
+    // a text field has focus, keys go to the field and nowhere else.
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.code === 'Space' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault();
     }
@@ -42,9 +45,12 @@ export function makeInput(canvas, hooks) {
     if (e.code === 'KeyP') hooks.onPause();
     if (e.code === 'KeyM') hooks.onMute();
     if (e.code === 'KeyN') hooks.onNudge();
+    if (e.code === 'KeyB') hooks.onBuyBall();
+    if (e.code === 'KeyT') hooks.onToggleMode();
   }
 
   function keyUp(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     keys.delete(e.code);
     if (e.code === 'Space' && plungerHeld) {
       plungerHeld = false;

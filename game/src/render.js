@@ -13,8 +13,10 @@
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, GILT_LANES, ROYAL_BANK, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, GILT_LANES, ROYAL_BANK, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS, BALLS_PER_GAME, BUY_BALL_COST, BUY_BALL_MAX } from './config.js';
 import { flipperSegment } from './physics.js';
+import { boardRowsHtml } from './leaderboard.js';
+import { formatTime } from './modes.js';
 
 const THREE = window.THREE;
 
@@ -411,7 +413,7 @@ export function createRenderer(canvas) {
   if (!THREE) throw new Error('Mahogany Royale: THREE failed to load from vendor/three.min.js');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(800, 1088, false);
+  renderer.setSize(800, 1048, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -419,7 +421,7 @@ export function createRenderer(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x120801);
 
-  const camera = new THREE.PerspectiveCamera(46, 800 / 1088, 1, 6000);
+  const camera = new THREE.PerspectiveCamera(46, 800 / 1048, 1, 6000);
   camera.position.set(0, 640, 860);
   camera.lookAt(0, 0, 120);
 
@@ -1309,6 +1311,9 @@ export function createRenderer(canvas) {
   const hud = {
     score: $('hud-score'),
     high: $('hud-high'),
+    tobeatWrap: $('hud-tobeat'),
+    timeWrap: $('hud-time-wrap'),
+    time: $('hud-time'),
     mult: $('hud-mult'),
     combo: $('hud-combo'),
     ballNum: $('hud-ballnum'),
@@ -1334,12 +1339,25 @@ export function createRenderer(canvas) {
     floats: $('floats'),
     overlayTitle: $('overlay-title'),
     titleHigh: $('title-high'),
+    modeCurrent: $('mode-current'),
+    modeBtn: $('mode-toggle'),
+    modeDesc: $('mode-desc'),
+    titleBoardRows: $('title-board-rows'),
     overlayGameOver: $('overlay-gameover'),
+    goBig: $('go-big'),
     goScore: $('go-score'),
     goNote: $('go-note'),
+    goMode: $('go-mode'),
+    goBoardRows: $('go-board-rows'),
+    goForm: $('go-form'),
+    goInitials: $('go-initials'),
+    buyBtn: $('buy-ball'),
+    buyNote: $('buy-ball-note'),
     overlayPaused: $('overlay-paused'),
   };
   const lastHud = {};
+  let lastBoardVersion = -1;
+  let formWasVisible = false;
   // Floats come and go, so a plain Map (not a WeakMap) tracks their divs;
   // entries are deleted the moment a float expires.
   const floatDivs = new Map();
@@ -1366,7 +1384,7 @@ export function createRenderer(canvas) {
       }
       projV.set(WX(f.x), 30, WZ(f.y)).project(camera);
       const sx = (projV.x * 0.5 + 0.5) * 800;
-      const sy = (-projV.y * 0.5 + 0.5) * 1088;
+      const sy = (-projV.y * 0.5 + 0.5) * 1048;
       // Score popups enter from scale(0.95) + fade, never from nothing,
       // then rise linearly and fade out. Transform/opacity only, so the
       // per-frame update stays on the compositor.
@@ -1601,6 +1619,13 @@ export function createRenderer(canvas) {
     // ---------------------------------------------------------- DOM HUD
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
     setText(hud.high, 'high', String(Math.max(G.score, G.highScore)).padStart(7, '0'));
+    // TIME RUSH: the top bar swaps TO BEAT for the clock — big and gold,
+    // turning burgundy in the last ten seconds. NORMAL keeps TO BEAT.
+    const isTime = G.mode === 'time';
+    if (hud.timeWrap) hud.timeWrap.style.display = isTime ? 'block' : 'none';
+    if (hud.tobeatWrap) hud.tobeatWrap.style.display = isTime ? 'none' : 'block';
+    setText(hud.time, 'time', formatTime(G.timeLeft));
+    if (hud.time) hud.time.classList.toggle('urgent', isTime && G.timeLeft <= 10);
     setText(hud.mult, 'mult', `MULTIPLIER  ×${G.features.multiplier}`);
     const multColor = G.features.multiplier >= 3 ? '#b03a2e' : '#ffb020';
     if (hud.mult && lastHud.multColor !== multColor) {
@@ -1608,9 +1633,32 @@ export function createRenderer(canvas) {
       hud.mult.style.color = multColor;
     }
     setText(hud.combo, 'combo', G.features.combo > 1 ? `COMBO  ${G.features.combo} HITS` : 'COMBO  —');
-    const ballNum = Math.max(1, Math.min(3, 3 - G.ballsLeft));
-    setText(hud.ballNum, 'ballNum', `BALL  ${ballNum}  /  3`);
+    // Balls: the count runs to the bought total (3 + bought, at most 6),
+    // and the dots light for balls still to serve, up to the three shown.
+    const ballsInGame = BALLS_PER_GAME + (G.boughtBalls || 0);
+    const ballNum = Math.max(1, Math.min(ballsInGame, ballsInGame - G.ballsLeft));
+    setText(hud.ballNum, 'ballNum', `BALL  ${ballNum}  /  ${ballsInGame}`);
     hud.dots.forEach((dot, i) => dot.classList.toggle('on', i < G.ballsLeft));
+    // BUY BALL button: live while a game is on, affordable, and under
+    // the three-bought cap — otherwise it sits disabled, saying why.
+    // In TIME RUSH it never lives: balls are free while the clock runs.
+    if (hud.buyBtn) {
+      const canBuy =
+        !isTime &&
+        (G.state === 'playing' || G.state === 'ready') &&
+        !G.paused &&
+        (G.boughtBalls || 0) < BUY_BALL_MAX &&
+        G.score >= BUY_BALL_COST;
+      if (hud.buyBtn.disabled !== !canBuy) hud.buyBtn.disabled = !canBuy;
+      const buyNote = isTime
+        ? 'OFF IN TIME RUSH — balls are free'
+        : (G.boughtBalls || 0) >= BUY_BALL_MAX
+          ? '3/3 bought — no more this game'
+          : G.score < BUY_BALL_COST
+            ? `${G.boughtBalls || 0}/3 bought — need ${BUY_BALL_COST.toLocaleString()} pts`
+            : `${G.boughtBalls || 0}/3 bought this game`;
+      setText(hud.buyNote, 'buyNote', buyNote);
+    }
     const armed = G.features.jackpotArmed;
     setText(hud.jackpot, 'jackpot', armed ? 'ARMED' : '+5,000');
     if (hud.kickback) hud.kickback.classList.toggle('armed', G.features.kickbackArmed);
@@ -1705,20 +1753,61 @@ export function createRenderer(canvas) {
     }
     drawFloats(G);
 
+    // The hall leaderboard: repainted only when the board changes
+    // (first frame, and after an entry is saved), on both overlays.
+    if (G.boardVersion !== lastBoardVersion) {
+      lastBoardVersion = G.boardVersion;
+      const rows = boardRowsHtml(G.board, G.lastEntry ? G.lastEntry.id : null);
+      if (hud.titleBoardRows) hud.titleBoardRows.innerHTML = rows;
+      if (hud.goBoardRows) hud.goBoardRows.innerHTML = rows;
+    }
+    // The mode picker on the title screen: the active mode reads big,
+    // the button says what T would switch to, the line under it says
+    // the rules. Repainted every frame through the text cache.
+    setText(hud.modeCurrent, 'modeCurrent', isTime ? '★ TIME RUSH ★' : '★ NORMAL ★');
+    if (hud.modeCurrent) hud.modeCurrent.classList.toggle('time', isTime);
+    setText(hud.modeBtn, 'modeBtn', isTime ? 'SWITCH TO NORMAL · T' : 'SWITCH TO TIME RUSH · T');
+    setText(
+      hud.modeDesc,
+      'modeDesc',
+      isTime
+        ? '90 seconds — balls are free, the clock ends the game'
+        : '3 balls — classic game, buy extra balls with points',
+    );
+    // The initials form: only while a fresh score is waiting for its
+    // name on the game-over screen. It takes focus once, when it
+    // appears, so the player can type initials straight away.
+    const formVisible = G.state === 'gameover' && !!G.pendingEntry;
+    if (hud.goForm) {
+      hud.goForm.style.display = formVisible ? 'flex' : 'none';
+      if (formVisible && !formWasVisible && hud.goInitials) hud.goInitials.focus();
+    }
+    formWasVisible = formVisible;
+
     // Overlays.
     if (G.state !== lastState) {
       if (hud.overlayTitle) hud.overlayTitle.style.display = G.state === 'title' ? 'flex' : 'none';
       if (hud.overlayGameOver) hud.overlayGameOver.style.display = G.state === 'gameover' ? 'flex' : 'none';
       if (G.state === 'gameover') {
         setText(hud.goScore, 'goScore', `FINAL SCORE  ${G.score}`);
-        setText(
-          hud.goNote,
-          'goNote',
-          G.score >= G.highScore && G.score > 0 ? '★ NEW HIGH SCORE ★' : `High score: ${G.highScore}`,
-        );
       }
       if (G.state === 'title') setText(hud.titleHigh, 'titleHigh', G.highScore > 0 ? `High score: ${G.highScore}` : '');
       lastState = G.state;
+    }
+    // The game-over note: a fresh hall leader gets its rank, otherwise
+    // the high-score line. It repaints when an entry is saved, so the
+    // rank shows the moment the initials land. The big text reads TIME
+    // UP when the clock ended the game, GAME OVER when the balls did;
+    // the mode line follows the picker, even if it is switched here.
+    if (G.state === 'gameover') {
+      setText(hud.goBig, 'goBig', G.endReason === 'time' ? 'TIME UP' : 'GAME OVER');
+      setText(hud.goMode, 'goMode', G.mode === 'time' ? 'MODE: TIME RUSH · 90 SECONDS' : 'MODE: NORMAL · 3 BALLS');
+      const note = G.lastEntry
+        ? `★ NEW HALL LEADER — #${G.lastEntry.rank + 1} ★`
+        : G.score >= G.highScore && G.score > 0
+          ? '★ NEW HIGH SCORE ★'
+          : `High score: ${G.highScore}`;
+      setText(hud.goNote, 'goNote', note);
     }
     if (hud.overlayPaused) hud.overlayPaused.style.display = G.paused && (G.state === 'playing' || G.state === 'ready') ? 'flex' : 'none';
 
@@ -1727,7 +1816,7 @@ export function createRenderer(canvas) {
 
   function resize() {
     const w = canvas.clientWidth || 800;
-    const h = canvas.clientHeight || 1088;
+    const h = canvas.clientHeight || 1048;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

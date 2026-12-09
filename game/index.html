@@ -18,8 +18,14 @@
     <div class="tb-mid">
       <div class="label">SCORE</div>
       <div id="hud-score" class="score">0000000</div>
-      <div class="label">TO BEAT</div>
-      <div id="hud-high" class="high">0000000</div>
+      <div id="hud-tobeat">
+        <div class="label">TO BEAT</div>
+        <div id="hud-high" class="high">0000000</div>
+      </div>
+      <div id="hud-time-wrap" style="display:none">
+        <div class="label">TIME</div>
+        <div id="hud-time" class="time">01:30</div>
+      </div>
     </div>
     <div class="tb-right">
       <div id="hud-mult" class="mult">MULTIPLIER ×1</div>
@@ -59,11 +65,13 @@
     <div class="bb-keys">
       <div class="label">HOW TO PLAY</div>
       <div class="keys">
-        <div><span class="key">← / Z</span><span>Left flipper</span></div>
-        <div><span class="key">→ / /</span><span>Right flipper</span></div>
+        <div><span class="key">← / Z · → / /</span><span>Left / right flippers</span></div>
         <div><span class="key">SPACE</span><span>Hold to charge, release to launch</span></div>
-        <div><span class="key">P / M</span><span>Pause / mute</span></div>
+        <div><span class="key">P / M / T</span><span>Pause / mute / mode</span></div>
+        <div><span class="key">B</span><span>Buy ball · 5,000 pts (Normal)</span></div>
       </div>
+      <button id="buy-ball" type="button" class="buy-ball">BUY BALL · B · 5,000 PTS</button>
+      <div id="buy-ball-note" class="hint">0/3 bought this game</div>
       <div id="hud-multiball" style="display:none"><div class="multiball">★ MULTIBALL ★</div></div>
       <div id="hud-ballsave" style="display:none"><div class="ballsave">BALL SAVE</div></div>
     </div>
@@ -77,15 +85,38 @@
     <p class="dim">Twelve orders to finish, eight marks to climb — MEGA MODE pays 10,000.</p>
     <p class="dim">1. Royal Ramp lights 1 of 5 ROYALS &nbsp;·&nbsp; 2. Light all 5 for ROYALE MODE</p>
     <p class="dim">3. Drop 3 gilt targets to arm the GRAND JACKPOT &nbsp;·&nbsp; 4. Grand Ramp pays 5,000</p>
+    <p class="dim">B buys a ball for 5,000 points · T switches to TIME RUSH · top 8 scores make the hall board</p>
+    <div id="mode-select" class="mode-select">
+      <div class="label">MODE</div>
+      <div id="mode-current" class="mode-current">★ NORMAL ★</div>
+      <button id="mode-toggle" type="button" class="mode-btn">SWITCH TO TIME RUSH · T</button>
+      <div id="mode-desc" class="mode-desc">3 balls — classic game, buy extra balls with points</div>
+    </div>
+    <div id="title-board" class="board">
+      <div class="board-title">★ HALL LEADERS ★</div>
+      <div id="title-board-rows"></div>
+      <div class="board-foot">Top 8 in this hall — finish a game to join them</div>
+    </div>
     <div class="press">PRESS ENTER OR CLICK TO START</div>
-    <p class="dim">← / Z left flipper · → / / right flipper · SPACE launch</p>
+    <p class="dim">← / Z left flipper · → / / right flipper · SPACE launch · T mode</p>
     <div id="title-high" class="high-line"></div>
   </div>
   <div id="overlay-gameover" class="overlay" style="display:none">
-    <div class="gameover-big">GAME OVER</div>
+    <div id="go-big" class="gameover-big">GAME OVER</div>
     <p>The hall goes quiet — the royals will be back.</p>
     <div id="go-score" class="go-score"></div>
     <div id="go-note" class="go-note"></div>
+    <div id="go-mode" class="mode-line">MODE: NORMAL · 3 BALLS</div>
+    <div id="go-board" class="board">
+      <div class="board-title">★ HALL LEADERS ★</div>
+      <div id="go-board-rows"></div>
+    </div>
+    <form id="go-form" style="display:none">
+      <div class="go-form-title">NEW LEADER! ENTER YOUR INITIALS</div>
+      <input id="go-initials" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA">
+      <button type="submit" class="go-save">SAVE</button>
+      <button type="button" id="go-skip" class="go-skip">SKIP</button>
+    </form>
     <div class="press">PRESS ENTER TO PLAY AGAIN</div>
   </div>
   <div id="overlay-paused" class="overlay" style="display:none">
