@@ -1,4 +1,4 @@
-// Ranger Rush — Mecha Ranger Pinball: synthesized sound.
+// Mahogany Royale — Grand Hall Pinball: synthesized sound.
 //
 // One file, one job: every sound the game makes, built from oscillators
 // and noise at run time. No audio files, no network — the whole heroic

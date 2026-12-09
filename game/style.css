@@ -1,10 +1,9 @@
-/* Ranger Rush — Mecha Ranger Pinball: page chrome.
-   The 3D table is a WebGL canvas between two DOM score panels; the
-   overlays (title, game over, pause, banner) are DOM too, so the score
-   text stays crisp. The stage is a fixed 1280x720, scaled by script to
-   fit the window, so screenshots are always the same frame: a 684px main
-   row (panels + table) over a 36px bottom status bar, Lantern Harbour's
-   model. */
+/* Mahogany Royale — Grand Hall Pinball: page chrome.
+   The 3D table is a WebGL canvas in a tall portrait stage: a compact top
+   bar for the score, the long table filling the frame, and a bottom bar
+   for the live order, the ROYALE letters and the mark ladder. The stage
+   is a fixed 900x1280, scaled by script to fit the window, so screenshots
+   are always the same frame. Warm mahogany, brass and gold throughout. */
 
 /* Motion tokens (Emil Kowalski rules): strong custom easings, never the
    built-in ones; exact properties in every transition, never `all`;
@@ -12,6 +11,13 @@
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gold: #ffb020;
+  --gold-soft: #ffd54f;
+  --cream: #f5eeda;
+  --muted: #c9b18a;
+  --burgundy: #b03a2e;
+  --wood-dark: #1c0f06;
+  --wood-panel: #2a180a;
 }
 
 html,
@@ -21,333 +27,275 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(1200px 700px at 50% 28%, #150b2e 0%, #070312 70%);
+  background: radial-gradient(1000px 800px at 50% 20%, #2a180a 0%, #120801 70%);
 }
 
 #stage {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 1280px;
-  height: 720px;
+  width: 900px;
+  height: 1280px;
   transform: translate(-50%, -50%);
   transform-origin: center center;
   display: flex;
   flex-direction: column;
-  background: #070312;
+  background: linear-gradient(180deg, #241407 0%, #1c0f06 50%, #160b04 100%);
   font-family: 'Trebuchet MS', Verdana, sans-serif;
-  color: #f2ecff;
+  color: var(--cream);
   user-select: none;
   -webkit-user-select: none;
 }
 
-#stage-main {
-  display: flex;
-  height: 684px;
+/* Top bar: brand left, score centre, multiplier/jackpot right. */
+#topbar {
+  height: 88px;
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 6px 18px;
+  background: linear-gradient(180deg, #3a2410 0%, #241407 100%);
+  border-bottom: 3px solid #8a6d1f;
 }
 
-.panel {
-  width: 300px;
-  height: 684px;
-  box-sizing: border-box;
-  padding: 14px 18px;
-  background: linear-gradient(180deg, #160d29 0%, #0d0716 45%, #0a0512 100%);
-  border: 2px solid #5b1a1a;
-  text-align: center;
-  flex: none;
-}
+.tb-left, .tb-mid, .tb-right { flex: 1; }
+.tb-mid { text-align: center; }
+.tb-right { text-align: right; }
 
 .brand {
-  color: #ff5252;
-  font-size: 21px;
+  color: var(--gold-soft);
+  font-size: 20px;
   font-weight: bold;
-  text-shadow: 0 0 14px rgba(229, 57, 53, 0.7);
+  text-shadow: 0 0 14px rgba(255, 176, 32, 0.7);
   letter-spacing: 1px;
   white-space: nowrap;
 }
 
 .subtitle {
-  color: #ffd54f;
-  font-size: 11px;
-  letter-spacing: 1px;
-  margin: 6px 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin: 2px 0;
   white-space: nowrap;
 }
 
 .label {
-  color: #b8a8c8;
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 11px;
   letter-spacing: 2px;
-  margin-top: 10px;
 }
 
 .score {
-  color: #ffb020;
-  font-size: 32px;
+  color: var(--gold);
+  font-size: 28px;
   font-weight: bold;
   text-shadow: 0 0 14px rgba(255, 176, 32, 0.6);
-  margin-top: 2px;
+  line-height: 1;
 }
 
 .high {
-  color: #f2ecff;
-  font-size: 23px;
+  color: var(--cream);
+  font-size: 18px;
   font-weight: bold;
-  margin-top: 2px;
+  line-height: 1.1;
 }
 
 .mult {
-  color: #ff5252;
-  font-size: 20px;
+  color: var(--burgundy);
+  font-size: 16px;
   font-weight: bold;
-  margin-top: 8px;
-  text-shadow: 0 0 12px rgba(229, 57, 53, 0.5);
+  text-shadow: 0 0 12px rgba(176, 58, 46, 0.5);
 }
 
 .combo {
   color: #ffe9a8;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: bold;
-  margin-top: 4px;
   letter-spacing: 1px;
 }
 
 .ballnum {
-  font-size: 16px;
-  margin-top: 6px;
+  font-size: 13px;
   letter-spacing: 1px;
 }
 
-#hud-dots {
-  margin-top: 5px;
-}
+#hud-dots { margin-top: 2px; }
 
 .dot {
   display: inline-block;
-  width: 20px;
-  height: 20px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  margin: 0 7px;
-  background: #241a3d;
-  border: 1px solid #5b1a1a;
+  margin: 0 5px;
+  background: #241a10;
+  border: 1px solid #8a6d1f;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .dot.on {
   background: radial-gradient(circle at 35% 30%, #ffffff, #ffd54f 55%, #b8860b);
-  border-color: #ffb020;
+  border-color: var(--gold);
   box-shadow: 0 0 8px rgba(255, 176, 32, 0.6);
 }
 
 .jackpot {
-  color: #ff5252;
-  font-size: 24px;
+  color: var(--burgundy);
+  font-size: 18px;
   font-weight: bold;
-  margin-top: 2px;
-  text-shadow: 0 0 14px rgba(229, 57, 53, 0.6);
+  text-shadow: 0 0 14px rgba(176, 58, 46, 0.6);
+  line-height: 1.1;
 }
 
 .hint {
-  color: #b8a8c8;
-  font-size: 13px;
-  margin-top: 6px;
-}
-
-/* Ranger Card: the six rules of the table, Harbourmaster's-card style. */
-#hud-card {
-  margin-top: 6px;
-  text-align: left;
-  padding: 8px 10px;
-  background: rgba(255, 176, 32, 0.07);
-  border: 1px solid #5b3a1a;
-  border-radius: 8px;
-}
-
-.card-row {
-  display: flex;
-  gap: 6px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: #e8dcf8;
-  margin: 5px 0;
-}
-
-.card-num {
-  color: #ffb020;
-  font-weight: bold;
-  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
 }
 
 #hud-kickback {
-  margin-top: 8px;
-  font-size: 14px;
+  margin-top: 2px;
+  font-size: 12px;
   font-weight: bold;
   letter-spacing: 1px;
-  color: #6b5a8a;
+  color: #8a7a5a;
 }
 
 #hud-kickback.armed {
-  color: #ffb020;
+  color: var(--gold);
   text-shadow: 0 0 12px rgba(255, 176, 32, 0.8);
 }
 
-/* The live order: name, objective, progress and the ticking timer. */
+/* The table: a tall portrait canvas, centred, flanked by wood. */
+#table-wrap {
+  position: relative;
+  width: 900px;
+  height: 1088px;
+  flex: none;
+  background:
+    linear-gradient(90deg, #1c0f06 0%, #241407 12%, #120801 50%, #241407 88%, #1c0f06 100%);
+  display: flex;
+  justify-content: center;
+}
+
+canvas#game {
+  display: block;
+  width: 800px;
+  height: 1088px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* Bottom bar: live order, ROYALE letters + ladder, keys. */
+#bottombar {
+  height: 104px;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 8px 18px;
+  background: linear-gradient(180deg, #241407 0%, #1c0f06 100%);
+  border-top: 3px solid #8a6d1f;
+  text-align: center;
+}
+
+.bb-order, .bb-royale, .bb-keys { flex: 1; }
+.bb-order { text-align: left; }
+.bb-keys { text-align: left; }
+
 #hud-order {
-  margin-top: 6px;
-  padding: 10px 12px;
-  background: rgba(229, 57, 53, 0.1);
-  border: 2px solid #e53935;
-  border-radius: 8px;
+  margin-top: 3px;
+  font-size: 14px;
 }
 
 #hud-order-name {
-  color: #ff5252;
-  font-size: 19px;
+  color: var(--gold-soft);
   font-weight: bold;
   letter-spacing: 1px;
 }
 
-#hud-order-objective {
-  color: #f2ecff;
-  font-size: 14px;
-  margin-top: 4px;
+#hud-order-objective { color: var(--cream); }
+#hud-order-progress { color: var(--gold); font-weight: bold; }
+
+#hud-status { margin-top: 5px; }
+.status {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--muted);
+  margin-right: 10px;
 }
 
-#hud-order-progress {
-  color: #ffb020;
-  font-size: 15px;
-  font-weight: bold;
-  margin-top: 4px;
-}
-
-/* The six RANGER letters, one chip each. Lit chips take their ranger's
-   colour; the last R (the jackpot's) lights red-gold. */
-#hud-letters {
-  margin-top: 6px;
-}
+/* The six ROYALE letters, one chip each. Lit chips take their jewel. */
+#hud-letters { margin-top: 3px; }
 
 .letter {
   display: inline-block;
-  width: 30px;
-  height: 30px;
-  line-height: 30px;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
   border-radius: 6px;
   margin: 0 3px;
-  background: #241a3d;
-  border: 2px solid #5b1a1a;
-  color: #8a7fa0;
-  font-size: 16px;
+  background: #241a10;
+  border: 2px solid #8a6d1f;
+  color: #8a7a5a;
+  font-size: 15px;
   font-weight: bold;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
-.letter.lit-r { background: #e53935; border-color: #ffcdd2; color: #fff; box-shadow: 0 0 14px rgba(229, 57, 53, 0.9); }
-.letter.lit-a { background: #1e88e5; border-color: #bbdefb; color: #fff; box-shadow: 0 0 14px rgba(30, 136, 229, 0.9); }
-.letter.lit-n { background: #fdd835; border-color: #fff9c4; color: #4e342e; box-shadow: 0 0 14px rgba(253, 216, 53, 0.9); }
-.letter.lit-g { background: #ec407a; border-color: #f8bbd0; color: #fff; box-shadow: 0 0 14px rgba(236, 64, 122, 0.9); }
-.letter.lit-e { background: #eceff1; border-color: #90a4ae; color: #263238; box-shadow: 0 0 14px rgba(236, 239, 241, 0.9); }
+.letter.lit-r { background: #c0392b; border-color: #ffcdd2; color: #fff; box-shadow: 0 0 14px rgba(192, 57, 43, 0.9); }
+.letter.lit-a { background: #1e5aa8; border-color: #bbdefb; color: #fff; box-shadow: 0 0 14px rgba(30, 90, 168, 0.9); }
+.letter.lit-n { background: #d4a017; border-color: #fff9c4; color: #4e342e; box-shadow: 0 0 14px rgba(212, 160, 23, 0.9); }
+.letter.lit-g { background: #b03a5b; border-color: #f8bbd0; color: #fff; box-shadow: 0 0 14px rgba(176, 58, 91, 0.9); }
+.letter.lit-e { background: #1f7a4d; border-color: #c8e6c9; color: #fff; box-shadow: 0 0 14px rgba(31, 122, 77, 0.9); }
 .letter.lit-r2 { background: #ffb020; border-color: #ffe082; color: #4e342e; box-shadow: 0 0 14px rgba(255, 176, 32, 0.9); }
 
-/* Mecha Mark ladder: eight rungs, filled gold as orders complete. */
-#hud-marks {
-  margin-top: 6px;
-}
+/* Royal Mark ladder: eight rungs, filled gold as orders complete. */
+#hud-marks { margin-top: 4px; }
 
 .mark {
   display: inline-block;
-  width: 18px;
-  height: 22px;
+  width: 16px;
+  height: 20px;
   margin: 0 3px;
-  background: #241a3d;
-  border: 1px solid #5b1a1a;
+  background: #241a10;
+  border: 1px solid #8a6d1f;
   border-radius: 3px;
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .mark.on {
-  background: #ffb020;
+  background: var(--gold);
   border-color: #ffe082;
   box-shadow: 0 0 10px rgba(255, 176, 32, 0.8);
 }
 
-#hud-status {
-  margin-top: 8px;
-  text-align: left;
-  padding: 0 6px;
-}
-
-.status {
-  font-size: 14px;
-  letter-spacing: 1px;
-  color: #b8a8c8;
-  margin: 6px 0;
-}
-
-.keys {
-  text-align: left;
-  margin-top: 10px;
-}
-
-.keys div {
-  margin: 6px 0;
-  font-size: 14px;
-}
-
+.keys { margin-top: 2px; }
+.keys div { margin: 1px 0; font-size: 11px; }
 .key {
   display: inline-block;
-  width: 92px;
-  color: #ffb020;
+  width: 74px;
+  color: var(--gold);
   font-weight: bold;
 }
 
 .multiball {
-  color: #ff5252;
-  font-size: 20px;
+  color: var(--burgundy);
+  font-size: 13px;
   font-weight: bold;
-  margin-top: 12px;
-  text-shadow: 0 0 12px rgba(229, 57, 53, 0.7);
+  margin-top: 2px;
+  text-shadow: 0 0 12px rgba(176, 58, 46, 0.7);
 }
 
 .ballsave {
-  color: #ffb020;
-  font-size: 18px;
+  color: var(--gold);
+  font-size: 13px;
   font-weight: bold;
-  margin-top: 12px;
+  margin-top: 2px;
   text-shadow: 0 0 12px rgba(255, 176, 32, 0.7);
-}
-
-#table-wrap {
-  position: relative;
-  width: 680px;
-  height: 684px;
-  flex: none;
-  background: #070312;
-}
-
-canvas#game {
-  display: block;
-  width: 680px;
-  height: 684px;
-  touch-action: none;
-  cursor: pointer;
-}
-
-/* Bottom status bar: the live line under the table — multiball, balls,
-   jackpot and the order count, Lantern Harbour's strip. */
-#bottombar {
-  height: 36px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #0d0716;
-  border-top: 2px solid #5b1a1a;
-  color: #ffd54f;
-  font-size: 16px;
-  font-weight: bold;
-  letter-spacing: 2px;
-  text-shadow: 0 0 10px rgba(255, 176, 32, 0.5);
 }
 
 #floats {
@@ -376,8 +324,8 @@ canvas#game {
   width: 520px;
   box-sizing: border-box;
   padding: 20px 16px;
-  background: rgba(10, 3, 18, 0.82);
-  border: 3px solid #e53935;
+  background: rgba(20, 10, 3, 0.88);
+  border: 3px solid #8a6d1f;
   border-radius: 16px;
   text-align: center;
   pointer-events: none;
@@ -386,12 +334,12 @@ canvas#game {
 #banner-title {
   font-size: 33px;
   font-weight: bold;
-  text-shadow: 0 0 16px rgba(229, 57, 53, 0.8);
+  text-shadow: 0 0 16px rgba(255, 176, 32, 0.8);
 }
 
 #banner-sub {
   font-size: 15px;
-  color: #f2ecff;
+  color: var(--cream);
   margin-top: 8px;
 }
 
@@ -399,13 +347,13 @@ canvas#game {
   position: absolute;
   left: 0;
   top: 0;
-  width: 1280px;
-  height: 720px;
+  width: 900px;
+  height: 1280px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(7, 3, 18, 0.84);
+  background: rgba(18, 8, 1, 0.88);
   text-align: center;
   z-index: 5;
   cursor: pointer;
@@ -429,6 +377,8 @@ canvas#game {
 #overlay-title > *:nth-child(7) { animation-delay: 175ms; }
 #overlay-title > *:nth-child(8) { animation-delay: 195ms; }
 #overlay-title > *:nth-child(9) { animation-delay: 210ms; }
+#overlay-title > *:nth-child(10) { animation-delay: 225ms; }
+#overlay-title > *:nth-child(11) { animation-delay: 240ms; }
 /* The PRESS line keeps its blink, starting after its entrance lands. */
 #overlay-title > .press {
   animation: riseIn 250ms var(--ease-out) 175ms both, blink 1.4s 450ms infinite;
@@ -446,10 +396,11 @@ canvas#game {
   font-size: 18px;
   line-height: 1.5;
   margin: 10px 0;
+  padding: 0 40px;
 }
 
 .overlay .dim {
-  color: #ffd54f;
+  color: var(--gold-soft);
   font-size: 16px;
 }
 
@@ -461,15 +412,15 @@ canvas#game {
 }
 
 .title-big {
-  color: #ff5252;
-  font-size: 56px;
+  color: var(--gold-soft);
+  font-size: 44px;
   font-weight: bold;
-  text-shadow: 0 0 24px rgba(229, 57, 53, 0.8);
+  text-shadow: 0 0 24px rgba(255, 176, 32, 0.8);
 }
 
 .title-sub {
-  color: #ffb020;
-  font-size: 29px;
+  color: var(--gold);
+  font-size: 24px;
   font-weight: bold;
   letter-spacing: 6px;
   margin-top: 8px;
@@ -499,20 +450,20 @@ canvas#game {
 }
 
 .high-line {
-  color: #ffb020;
+  color: var(--gold);
   font-size: 16px;
   margin-top: 14px;
 }
 
 .gameover-big {
-  color: #ff5252;
+  color: var(--burgundy);
   font-size: 52px;
   font-weight: bold;
-  text-shadow: 0 0 24px rgba(229, 57, 53, 0.8);
+  text-shadow: 0 0 24px rgba(176, 58, 46, 0.8);
 }
 
 .go-score {
-  color: #ffb020;
+  color: var(--gold);
   font-size: 29px;
   font-weight: bold;
   margin-top: 14px;
@@ -520,14 +471,14 @@ canvas#game {
 }
 
 .go-note {
-  color: #ffb020;
+  color: var(--gold);
   font-size: 22px;
   font-weight: bold;
   margin-top: 12px;
 }
 
 .paused-big {
-  color: #ffb020;
+  color: var(--gold);
   font-size: 44px;
   font-weight: bold;
   text-shadow: 0 0 20px rgba(255, 176, 32, 0.8);

@@ -1,4 +1,4 @@
-// Ranger Rush — Mecha Ranger Pinball: a tiny static server for play-testing.
+// Mahogany Royale — Grand Hall Pinball: a tiny static server for play-testing.
 //
 // Serves game/ on http://localhost:8080 so the game can be opened in a
 // desktop browser exactly as a static host would serve it. Node 22,
@@ -45,5 +45,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Ranger Rush serves game/ at http://localhost:${PORT}`);
+  console.log(`Mahogany Royale serves game/ at http://localhost:${PORT}`);
 });

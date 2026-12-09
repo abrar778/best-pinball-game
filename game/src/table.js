@@ -1,17 +1,21 @@
-// Ranger Rush — Mecha Ranger Pinball: table features and scoring rules.
+// Mahogany Royale — Grand Hall Pinball: table features and scoring rules.
 //
 // One file, one job: the state of everything on the table that pays — the
-// ranger bumpers, the mecha robot, the star lanes, the grunt targets, the
-// slingshots and the ramps — plus the order system, and what each hit is
-// worth. Physics reports a touch; this file decides whether it pays, how
-// much, and what lights up next.
+// jewel bumpers, the brass bumpers, the Grand Wheel, the star lanes, the
+// rollover lanes, the gilt targets, the slingshots and the ramps — plus the
+// order system, and what each hit is worth. Physics reports a touch; this
+// file decides whether it pays, how much, and what lights up next.
 
 import {
   RANGER_BUMPERS,
+  BRASS_BUMPERS,
   MECHA,
   SPINNER,
+  SPINNER2,
   STAR_LANES,
+  LANES,
   GRUNT_TARGETS,
+  SIDE_TARGETS,
   SLINGS,
   MECHA_RAMP,
   RANGER_RAMP,
@@ -32,16 +36,21 @@ import { collideCircle, collideSegment, closestOnSegment } from './physics.js';
 export function makeFeatures() {
   const features = {
     bumpers: RANGER_BUMPERS.map((b) => ({ ...b, lit: false, flash: 0 })),
-    // The six letters of RANGER. The first five come from the bumpers;
-    // the last lights only on a mecha jackpot. All six is RANGER COMPLETE.
+    // Brass bumpers: no letter, pure points, their own flash.
+    brass: BRASS_BUMPERS.map((b) => ({ ...b, flash: 0 })),
+    // The six letters of ROYALE. The first five come from the bumpers;
+    // the last lights only on a grand jackpot. All six is ROYALE COMPLETE.
     letters: [false, false, false, false, false, false],
-    morphPaid: false, // MORPH MODE paid for this round of letters
+    morphPaid: false, // ROYALE MODE paid for this round of letters
     starLanes: STAR_LANES.map((r) => ({ ...r, lit: false, flash: 0 })),
+    lanes: LANES.map((r) => ({ ...r, lit: false, flash: 0 })),
     targets: GRUNT_TARGETS.map((t) => ({ ...t, down: false, flash: 0 })),
+    sideTargets: SIDE_TARGETS.map((t) => ({ ...t, down: false, flash: 0, riseIn: 0 })),
     slings: SLINGS.map((s) => ({ ...s, flash: 0 })),
     mecha: { ...MECHA, flash: 0 },
     mechaRings: 0, // core lamps charged, 0..3; the third fires the MEGA BURST
     spinner: { ...SPINNER, flash: 0, cooldown: 0, angle: 0 },
+    spinner2: { ...SPINNER2, flash: 0, cooldown: 0, angle: 0 },
     mechaRampFlash: 0,
     rangerRampFlash: 0,
     rangerRides: 0,
@@ -71,8 +80,10 @@ export function makeFeatures() {
     // Hit counts, for the play-test driver, the HUD and the orders.
     counts: {
       bumper: 0,
+      brass: 0,
       sling: 0,
       lane: 0,
+      sideTarget: 0,
       target: 0,
       ramp: 0,
       rangerRamp: 0,
@@ -211,12 +222,24 @@ function updateOrder(features, events) {
 // order gives way to the next one with no pay. Returns any events.
 export function tickFeatures(features, dt, now, playing) {
   for (const b of features.bumpers) b.flash = Math.max(0, b.flash - dt * 3);
+  for (const b of features.brass) b.flash = Math.max(0, b.flash - dt * 3);
   for (const r of features.starLanes) r.flash = Math.max(0, r.flash - dt * 3);
+  for (const r of features.lanes) r.flash = Math.max(0, r.flash - dt * 3);
   for (const t of features.targets) t.flash = Math.max(0, t.flash - dt * 3);
+  // Side targets rise again a beat after they fall.
+  for (const t of features.sideTargets) {
+    t.flash = Math.max(0, t.flash - dt * 3);
+    if (t.down) {
+      t.riseIn -= dt;
+      if (t.riseIn <= 0) t.down = false;
+    }
+  }
   for (const s of features.slings) s.flash = Math.max(0, s.flash - dt * 3);
   features.mecha.flash = Math.max(0, features.mecha.flash - dt * 3);
   features.spinner.flash = Math.max(0, features.spinner.flash - dt * 3);
   features.spinner.cooldown = Math.max(0, features.spinner.cooldown - dt);
+  features.spinner2.flash = Math.max(0, features.spinner2.flash - dt * 3);
+  features.spinner2.cooldown = Math.max(0, features.spinner2.cooldown - dt);
   features.mechaRampFlash = Math.max(0, features.mechaRampFlash - dt * 2);
   features.rangerRampFlash = Math.max(0, features.rangerRampFlash - dt * 2);
   if (features.comboTimer > 0) {
@@ -253,8 +276,8 @@ export function featureHits(ball, features, now) {
       registerHit(features, now);
       features.counts.bumper += 1;
       events.push({ type: 'bumper', points: SCORES.bumper * features.multiplier * mult, x: bumper.x, y: bumper.y });
-      // Light this ranger's letter. All five lit is MORPH MODE; the
-      // letters stay lit until RANGER COMPLETE clears the whole word.
+      // Light this royal's letter. All five lit is ROYALE MODE; the
+      // letters stay lit until ROYALE COMPLETE clears the whole word.
       if (!bumper.lit) {
         bumper.lit = true;
         features.letters[i] = true;
@@ -266,9 +289,19 @@ export function featureHits(ball, features, now) {
     }
   }
 
-  // The Mecha: a robot-sized bumper at the middle of the table. Each hit
+  // Brass bumpers: no letter, pure points — a hard kick and 150.
+  for (const bumper of features.brass) {
+    if (collideCircle(ball, bumper, 520)) {
+      bumper.flash = 1;
+      registerHit(features, now);
+      features.counts.brass += 1;
+      events.push({ type: 'brass', points: SCORES.brass * features.multiplier * mult, x: bumper.x, y: bumper.y });
+    }
+  }
+
+  // The Grand Wheel: a brass disc at the middle of the table. Each hit
   // charges one core lamp; the third fires the MEGA BURST, arms the
-  // kickback and completes the MECHA CORE mode.
+  // kickback and completes the GRAND WHEEL mode.
   const mecha = features.mecha;
   if (collideCircle(ball, mecha, 420)) {
     mecha.flash = 1;
@@ -284,18 +317,20 @@ export function featureHits(ball, features, now) {
     }
   }
 
-  // The spinner: the ball passes straight through it, spinning the bar
-  // and scoring. A short cooldown stops one slow pass paying twice.
-  const spinner = features.spinner;
-  if (spinner.cooldown <= 0) {
-    const dSpin = Math.hypot(ball.x - spinner.x, ball.y - spinner.y);
-    if (dSpin < spinner.r + ball.radius) {
-      spinner.flash = 1;
-      spinner.cooldown = SPINNER.cooldown;
-      spinner.angle += Math.PI;
-      registerHit(features, now);
-      features.counts.spinner += 1;
-      events.push({ type: 'spinner', points: SCORES.spinner * features.multiplier, x: spinner.x, y: spinner.y });
+  // The spinners: the ball passes straight through each, spinning the
+  // bar and scoring. A short cooldown stops one slow pass paying twice.
+  for (const spinner of [features.spinner, features.spinner2]) {
+    const def = spinner === features.spinner ? SPINNER : SPINNER2;
+    if (spinner.cooldown <= 0) {
+      const dSpin = Math.hypot(ball.x - spinner.x, ball.y - spinner.y);
+      if (dSpin < spinner.r + ball.radius) {
+        spinner.flash = 1;
+        spinner.cooldown = def.cooldown;
+        spinner.angle += Math.PI;
+        registerHit(features, now);
+        features.counts.spinner += 1;
+        events.push({ type: 'spinner', points: SCORES.spinner * features.multiplier, x: spinner.x, y: spinner.y });
+      }
     }
   }
 
@@ -320,6 +355,35 @@ export function featureHits(ball, features, now) {
     }
   }
 
+  // Rollover lanes: light both for the LANE BONUS, then they switch off.
+  for (const lane of features.lanes) {
+    if (!lane.lit) {
+      const d = Math.hypot(ball.x - lane.x, ball.y - lane.y);
+      if (d < lane.r + 11) {
+        lane.lit = true;
+        lane.flash = 1;
+        registerHit(features, now);
+        features.counts.lane += 1;
+        events.push({ type: 'rollover', points: SCORES.rollover * features.multiplier, x: lane.x, y: lane.y });
+        if (features.lanes.every((l) => l.lit)) {
+          for (const other of features.lanes) other.lit = false;
+          events.push({ type: 'laneBonus', points: SCORES.laneBonus, x: 280, y: 830 });
+        }
+      }
+    }
+  }
+
+  for (const target of features.sideTargets) {
+    if (!target.down && collideCircle(ball, target, 60)) {
+      target.down = true;
+      target.flash = 1;
+      target.riseIn = 2.5;
+      registerHit(features, now);
+      features.counts.sideTarget += 1;
+      events.push({ type: 'target', points: SCORES.target * features.multiplier, x: target.x, y: target.y });
+    }
+  }
+
   for (const target of features.targets) {
     if (!target.down && collideCircle(ball, target, 60)) {
       target.down = true;
@@ -328,8 +392,8 @@ export function featureHits(ball, features, now) {
       features.counts.target += 1;
       events.push({ type: 'target', points: SCORES.target * features.multiplier, x: target.x, y: target.y });
       if (features.targets.every((t) => t.down)) {
-        // All grunts down: the mecha jackpot is armed. The Mecha Ramp
-        // pays it out. The grunts pop back up after a beat, ready for
+        // All gilt targets down: the grand jackpot is armed. The Grand Ramp
+        // pays it out. The targets pop back up after a beat, ready for
         // the next arm.
         features.jackpotArmed = true;
         features.gruntCompletions += 1;
@@ -358,8 +422,8 @@ export function featureHits(ball, features, now) {
   }
 
   // The ramps: a fast ball through a mouth rides the ramp and comes back
-  // over the top. The Mecha Ramp pays the jackpot when it is armed and
-  // opens the multiball window; the Ranger Ramp pays 500 a ride and
+  // over the top. The Grand Ramp pays the jackpot when it is armed and
+  // opens the multiball window; the Royal Ramp pays 500 a ride and
   // counts toward RAMP RUN.
   for (const ramp of [
     { def: MECHA_RAMP, kind: 'mecha', flashKey: 'mechaRampFlash', countKey: 'ramp' },
@@ -383,8 +447,8 @@ export function featureHits(ball, features, now) {
         features.counts.jackpot += 1;
         features.counts.multiball += 1;
         events.push({ type: 'jackpot', points: SCORES.jackpot * features.multiplier, x: 280, y: 260 });
-        // The jackpot lights the final R of RANGER. All six lit is
-        // RANGER COMPLETE, and the word clears for the next round.
+        // The jackpot lights the final E of ROYALE. All six lit is
+        // ROYALE COMPLETE, and the word clears for the next round.
         features.letters[5] = true;
         if (features.letters.every(Boolean)) {
           features.letters = [false, false, false, false, false, false];

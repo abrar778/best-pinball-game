@@ -1,18 +1,19 @@
-// Ranger Rush — Mecha Ranger Pinball: 3D rendering with Three.js (vendored).
+// Mahogany Royale — Grand Hall Pinball: 3D rendering with Three.js (vendored).
 //
 // One file, one job: everything the player sees, in real 3D. The table is
-// a tilted playfield in perspective — a city at dusk under neon rails, five
-// ranger bumpers, a combining mecha robot at the middle, two ramps arcing
-// over the table and a villain pit for the drain — lit by a key light with
-// real shadows, with a trail on the ball. The physics stays 2D (the same
-// table coordinates the physics uses); this file only maps those numbers
-// onto the 3D scene and paints the DOM score panels beside it.
+// a tilted playfield in perspective — a long mahogany hall table under
+// brass rails, five jewel bumpers, a great brass Grand Wheel at the
+// middle, two ramps arcing over the table and a dark cellar drain — lit
+// by a warm key light with real shadows, with a trail on the ball. The
+// physics stays 2D (the same table coordinates the physics uses); this
+// file only maps those numbers onto the 3D scene and paints the DOM score
+// panels beside it.
 //
 // Three.js r128 is vendored at game/vendor/three.min.js and loaded by a
 // plain script tag in index.html, so `window.THREE` is ready before this
 // module runs. No network, no other libraries.
 
-import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, RANGER_BUMPERS, STAR_LANES, ORDERS, FLIPPER_RADIUS } from './config.js';
+import { TABLE_W, TABLE_H, WALLS, MECHA_RAMP, RANGER_RAMP, MECHA, SPINNER, SPINNER2, RANGER_BUMPERS, BRASS_BUMPERS, STAR_LANES, LANES, GRUNT_TARGETS, SIDE_TARGETS, ORDERS, FLIPPER_RADIUS } from './config.js';
 import { flipperSegment } from './physics.js';
 
 const THREE = window.THREE;
@@ -22,11 +23,11 @@ const THREE = window.THREE;
 const WX = (x) => x - TABLE_W / 2;
 const WZ = (y) => y - TABLE_H / 2;
 
-const RANGER_RED = 0xe53935;
-const RANGER_BLUE = 0x1e88e5;
-const RANGER_YELLOW = 0xfdd835;
-const RANGER_PINK = 0xec407a;
-const RANGER_BLACK = 0x37474f;
+const RANGER_RED = 0xb03a2e;
+const RANGER_BLUE = 0x1e5aa8;
+const RANGER_YELLOW = 0xd4a017;
+const RANGER_PINK = 0xb03a5b;
+const RANGER_BLACK = 0x1f7a4d;
 const GOLD = 0xffb020;
 
 // Reduced motion: ambient 3D motion (orbiting drones, drifting debris,
@@ -81,115 +82,96 @@ function makeLabel(text, { size = 44, color = '#ffffff', glow = null, font = 'bo
   return sprite;
 }
 
-// The playfield art: a city at dusk, drawn once on a canvas and used as
-// the table's top texture. Original art, generated at run time, no image
-// files. The sky holds stars and a big moon; the bottom is a skyline of
-// dark towers with lit windows, so the table reads as the rangers' city.
+// The playfield art: polished mahogany, drawn once on a canvas and used
+// as the table's top texture. Original art, generated at run time, no
+// image files. Long planks run down the table with grain and knots, brass
+// inlay strips edge the playfield, and gold rings mark the Grand Wheel's
+// home and the star lanes, so the table reads as a luxurious wood hall.
 function makePlayfieldTexture() {
   const w = 512;
-  const h = 640;
+  const h = 960;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#0b0b26');
-  base.addColorStop(0.45, '#160b33');
-  base.addColorStop(1, '#0a0618');
+  base.addColorStop(0, '#6b3a16');
+  base.addColorStop(0.5, '#7a4520');
+  base.addColorStop(1, '#5a2e12');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
-  // Stars in the upper sky.
+  // Planks: vertical boards with a darker seam and a lighter centre.
   let seed = 2468135;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 260; i++) {
-    const x = rand() * w;
-    const y = rand() * h * 0.5;
-    const r = rand() * 1.5 + 0.4;
-    const a = 0.3 + rand() * 0.65;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255,255,255,${a})`;
-    ctx.fill();
-  }
-  // The moon: a pale disc with a soft halo, upper right.
-  const moonX = 400;
-  const moonY = 84;
-  const moonGlow = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 60);
-  moonGlow.addColorStop(0, 'rgba(255, 244, 214, 0.85)');
-  moonGlow.addColorStop(0.35, 'rgba(255, 244, 214, 0.25)');
-  moonGlow.addColorStop(1, 'rgba(255, 244, 214, 0)');
-  ctx.fillStyle = moonGlow;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 60, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff4d6';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(moonX - 8, moonY - 5, 5, 0, Math.PI * 2);
-  ctx.arc(moonX + 9, moonY + 7, 4, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(210, 190, 150, 0.7)';
-  ctx.fill();
-  // Dusk clouds: soft radial blobs in red, gold and violet.
-  const clouds = [
-    [120, 180, 170, 'rgba(229, 57, 53, 0.14)'],
-    [380, 260, 150, 'rgba(255, 176, 32, 0.10)'],
-    [240, 380, 190, 'rgba(139, 92, 246, 0.13)'],
-    [90, 480, 140, 'rgba(229, 57, 53, 0.10)'],
-  ];
-  for (const [cx, cy, r, color] of clouds) {
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  }
-  // The skyline along the bottom: dark towers with lit windows.
-  let tx = 0;
-  while (tx < w) {
-    const tw = 34 + rand() * 46;
-    const th = 60 + rand() * 110;
-    const top = h - th;
-    ctx.fillStyle = '#05030f';
-    ctx.fillRect(tx, top, tw, th);
-    ctx.fillStyle = 'rgba(255, 213, 79, 0.85)';
-    for (let wy = top + 10; wy < h - 8; wy += 16) {
-      for (let wx = tx + 6; wx < tx + tw - 8; wx += 14) {
-        if (rand() < 0.42) ctx.fillRect(wx, wy, 5, 7);
+  const plankW = 64;
+  for (let px = 0; px < w; px += plankW) {
+    const tone = 0.85 + rand() * 0.3;
+    ctx.fillStyle = `rgba(${Math.floor(122 * tone)}, ${Math.floor(69 * tone)}, ${Math.floor(32 * tone)}, 0.55)`;
+    ctx.fillRect(px + 2, 0, plankW - 4, h);
+    ctx.fillStyle = 'rgba(30, 15, 4, 0.85)';
+    ctx.fillRect(px, 0, 2, h);
+    // Grain: wavy dark lines down each plank.
+    ctx.strokeStyle = 'rgba(46, 22, 6, 0.35)';
+    ctx.lineWidth = 1.2;
+    for (let g = 0; g < 5; g++) {
+      const gx = px + 8 + rand() * (plankW - 16);
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      for (let gy = 0; gy <= h; gy += 60) {
+        ctx.lineTo(gx + Math.sin(gy * 0.01 + g) * 4, gy);
+      }
+      ctx.stroke();
+    }
+    // A knot or two per plank: concentric dark rings.
+    for (let k = 0; k < 2; k++) {
+      const kx = px + 12 + rand() * (plankW - 24);
+      const ky = rand() * h;
+      for (let r = 9; r > 0; r -= 3) {
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, r * 0.8, r * 1.4, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(40, 18, 5, ${0.25 + (9 - r) * 0.04})`;
+        ctx.stroke();
       }
     }
-    // A red beacon on the taller towers.
-    if (th > 130) {
-      ctx.fillStyle = '#ff5252';
-      ctx.fillRect(tx + tw / 2 - 2, top - 6, 4, 6);
-    }
-    tx += tw + 4;
   }
-  // A faint street grid in the middle, so the playfield never reads as
-  // empty dark: thin gold lines the ball rolls over.
-  ctx.strokeStyle = 'rgba(255, 176, 32, 0.10)';
-  ctx.lineWidth = 1.5;
-  for (let gy = 300; gy < 560; gy += 52) {
+  // Warm sheen: a soft radial glow down the middle, like hall light.
+  const sheen = ctx.createRadialGradient(w / 2, h * 0.42, 40, w / 2, h * 0.42, 480);
+  sheen.addColorStop(0, 'rgba(255, 214, 130, 0.14)');
+  sheen.addColorStop(1, 'rgba(255, 214, 130, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+  // Brass inlay border around the playfield.
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.9)';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, w - 40, h - 40);
+  // Gold rings painted around the Grand Wheel's home, so the centerpiece
+  // reads as a grand dais even before the wheel lights up.
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255, 176, 32, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 62, 62, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.25)';
+  ctx.ellipse((280 * w) / 560, (640 * h) / 1060, 82, 82, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Ornate gold corner flourishes at the top arch.
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.5)';
+  ctx.lineWidth = 3;
+  for (const [cx, flip] of [[70, 1], [w - 70, -1]]) {
     ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(w, gy);
+    ctx.arc(cx, 60, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + flip * 30, 100, 14, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // A faint gold ring painted around the Mecha's home, so the centerpiece
-  // reads as a launch pad even before the robot lights up.
-  ctx.beginPath();
-  ctx.strokeStyle = 'rgba(255, 176, 32, 0.22)';
-  ctx.lineWidth = 2;
-  ctx.ellipse((280 * w) / 560, (330 * h) / 700, 58, 58, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.strokeStyle = 'rgba(229, 57, 53, 0.16)';
-  ctx.ellipse((280 * w) / 560, (330 * h) / 700, 76, 76, 0, 0, Math.PI * 2);
-  ctx.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.anisotropy = 8;
   return texture;
@@ -203,7 +185,7 @@ function makeGlowTexture() {
   canvas.height = s;
   const ctx = canvas.getContext('2d');
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, 'rgba(229, 57, 53, 0.45)');
+  g.addColorStop(0, 'rgba(255, 176, 32, 0.45)');
   g.addColorStop(0.45, 'rgba(255, 176, 32, 0.16)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
@@ -211,10 +193,10 @@ function makeGlowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-// The sky behind the table: a dusk gradient with nebula clouds in
-// ranger colours and a faint distant skyline along the bottom, drawn
-// once on a canvas. It replaces the flat background colour, so the
-// corners around the table are never empty dark.
+// The hall behind the table: a warm wood-panelled hall at dusk, drawn
+// once on a canvas. Deep burgundy and amber gradient, soft lamplight
+// clouds, faint gold dust and a row of dark wood columns along the
+// bottom, so the corners around the table are never empty dark.
 function makeSkyTexture() {
   const w = 1024;
   const h = 1024;
@@ -223,21 +205,21 @@ function makeSkyTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#070313');
-  base.addColorStop(0.45, '#150b31');
-  base.addColorStop(0.72, '#2a1247');
-  base.addColorStop(0.88, '#57204a');
-  base.addColorStop(1, '#7a2f3c');
+  base.addColorStop(0, '#160b04');
+  base.addColorStop(0.45, '#2a180a');
+  base.addColorStop(0.72, '#2a1408');
+  base.addColorStop(0.88, '#3a1c0c');
+  base.addColorStop(1, '#4a2410');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
-  // Nebula clouds: soft radial blobs, low alpha, ranger colours.
+  // Lamplight clouds: soft radial blobs, low alpha, warm golds.
   const clouds = [
-    [180, 200, 260, 'rgba(229, 57, 53, 0.16)'],
-    [760, 150, 300, 'rgba(30, 136, 229, 0.15)'],
-    [520, 420, 320, 'rgba(139, 92, 246, 0.16)'],
+    [180, 200, 260, 'rgba(255, 176, 32, 0.16)'],
+    [760, 150, 300, 'rgba(255, 213, 79, 0.14)'],
+    [520, 420, 320, 'rgba(176, 58, 46, 0.14)'],
     [140, 560, 240, 'rgba(255, 176, 32, 0.10)'],
-    [880, 620, 260, 'rgba(236, 64, 122, 0.12)'],
-    [420, 760, 280, 'rgba(253, 216, 53, 0.07)'],
+    [880, 620, 260, 'rgba(212, 160, 23, 0.12)'],
+    [420, 760, 280, 'rgba(255, 213, 79, 0.07)'],
   ];
   for (const [cx, cy, r, color] of clouds) {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -246,7 +228,7 @@ function makeSkyTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   }
-  // Faint baked stars, so the sky is never empty even before the 3D
+  // Faint gold dust, so the hall is never empty even before the 3D
   // starfield draws.
   let seed = 13579;
   const rand = () => {
@@ -259,20 +241,18 @@ function makeSkyTexture() {
     const r = rand() * 1.4 + 0.4;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.5})`;
+    ctx.fillStyle = `rgba(255, 213, 130, ${0.25 + rand() * 0.5})`;
     ctx.fill();
   }
-  // A faint distant skyline along the bottom edge: the city far below.
+  // Dark wood columns along the bottom edge, with a brass cap each.
   let tx = 0;
   while (tx < w) {
     const tw = 40 + rand() * 60;
     const th = 40 + rand() * 90;
-    ctx.fillStyle = '#06030f';
+    ctx.fillStyle = '#1a0e05';
     ctx.fillRect(tx, h - th, tw, th);
-    if (th > 90) {
-      ctx.fillStyle = '#ff5252';
-      ctx.fillRect(tx + tw / 2 - 2, h - th - 5, 4, 5);
-    }
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(tx, h - th, tw, 5);
     tx += tw + 6;
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -280,8 +260,8 @@ function makeSkyTexture() {
   return texture;
 }
 
-// A ringed planet for the upper-left sky: banded violet disc, gold ring,
-// soft halo. Painted once, used as a sprite.
+// A brass medallion for the upper-left hall: concentric gold rings on a
+// warm glow, like a chandelier rose. Painted once, used as a sprite.
 function makePlanetTexture() {
   const s = 256;
   const canvas = document.createElement('canvas');
@@ -291,52 +271,34 @@ function makePlanetTexture() {
   const cx = s / 2;
   const cy = s / 2;
   const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 120);
-  halo.addColorStop(0, 'rgba(167, 139, 250, 0.35)');
-  halo.addColorStop(1, 'rgba(167, 139, 250, 0)');
+  halo.addColorStop(0, 'rgba(255, 200, 90, 0.4)');
+  halo.addColorStop(1, 'rgba(255, 200, 90, 0)');
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, s, s);
-  // Ring, back half first (behind the disc).
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-0.42);
-  ctx.strokeStyle = 'rgba(255, 213, 79, 0.55)';
-  ctx.lineWidth = 10;
+  // Concentric brass rings.
+  for (const [r, wdt, color] of [
+    [62, 10, 'rgba(212, 175, 55, 0.9)'],
+    [48, 4, 'rgba(255, 213, 79, 0.8)'],
+    [34, 6, 'rgba(176, 138, 30, 0.9)'],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wdt;
+    ctx.stroke();
+  }
+  // Warm centre disc with a jewel dot.
+  const disc = ctx.createRadialGradient(cx - 8, cy - 8, 2, cx, cy, 30);
+  disc.addColorStop(0, '#ffe9a8');
+  disc.addColorStop(1, '#b8860b');
   ctx.beginPath();
-  ctx.ellipse(0, 0, 104, 26, 0, Math.PI, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-  // Banded disc, clipped to a circle.
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
-  ctx.clip();
-  const disc = ctx.createLinearGradient(0, cy - 62, 0, cy + 62);
-  disc.addColorStop(0, '#a594e0');
-  disc.addColorStop(0.35, '#6d5fb8');
-  disc.addColorStop(0.6, '#c9b8f0');
-  disc.addColorStop(0.8, '#5d4f9e');
-  disc.addColorStop(1, '#4a3d85');
+  ctx.arc(cx, cy, 28, 0, Math.PI * 2);
   ctx.fillStyle = disc;
-  ctx.fillRect(cx - 62, cy - 62, 124, 124);
-  ctx.fillStyle = 'rgba(40, 28, 80, 0.35)';
-  ctx.fillRect(cx - 62, cy - 18, 124, 7);
-  ctx.fillRect(cx - 62, cy + 12, 124, 5);
-  ctx.restore();
-  // Ring, front half (over the disc).
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-0.42);
-  ctx.strokeStyle = 'rgba(255, 213, 79, 0.7)';
-  ctx.lineWidth = 9;
+  ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(0, 0, 104, 26, 0, 0, Math.PI);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255, 213, 79, 0.3)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 112, 30, 0, 0, Math.PI);
-  ctx.stroke();
-  ctx.restore();
+  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#b03a2e';
+  ctx.fill();
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -392,31 +354,31 @@ function makeBeamTexture() {
 // ------------------------------------------------------------------ renderer
 
 export function createRenderer(canvas) {
-  if (!THREE) throw new Error('Ranger Rush: THREE failed to load from vendor/three.min.js');
+  if (!THREE) throw new Error('Mahogany Royale: THREE failed to load from vendor/three.min.js');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(680, 684, false);
+  renderer.setSize(800, 1088, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0620);
+  scene.background = new THREE.Color(0x120801);
 
-  const camera = new THREE.PerspectiveCamera(40, 680 / 684, 1, 6000);
-  camera.position.set(0, 520, 700);
-  camera.lookAt(0, 0, 20);
+  const camera = new THREE.PerspectiveCamera(46, 800 / 1088, 1, 6000);
+  camera.position.set(0, 640, 860);
+  camera.lookAt(0, 0, 120);
 
   // ---------------------------------------------------------- lights
-  scene.add(new THREE.AmbientLight(0x4455aa, 0.55));
+  scene.add(new THREE.AmbientLight(0x8a6d3f, 0.55));
   const key = new THREE.DirectionalLight(0xffffff, 0.95);
   key.position.set(300, 900, 700);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -420;
   key.shadow.camera.right = 420;
-  key.shadow.camera.top = 460;
-  key.shadow.camera.bottom = -460;
+  key.shadow.camera.top = 640;
+  key.shadow.camera.bottom = -640;
   key.shadow.camera.far = 2600;
   key.shadow.bias = -0.0006;
   scene.add(key);
@@ -434,26 +396,26 @@ export function createRenderer(canvas) {
   scene.add(fillLight);
 
   // ---------------------------------------------------------- backdrop
-  // A living dusk sky behind the table — gradient sky plane with nebula
-  // clouds, a ringed planet in the upper left, three twinkling star
-  // layers, a row of distant towers, two sweeping ranger signal beams
-  // and an occasional meteor. The city the machine defends, so the
-  // frame around the table is never empty dark.
+  // A living warm hall behind the table — gradient hall plane with
+  // lamplight clouds, a brass medallion in the upper left, three
+  // twinkling gold-dust layers, a row of distant columns, two sweeping
+  // hall light beams and an occasional ember. The grand hall the table
+  // stands in, so the frame around the table is never empty dark.
   const sky = new THREE.Mesh(
-    new THREE.PlaneGeometry(4600, 2400),
+    new THREE.PlaneGeometry(5200, 3400),
     new THREE.MeshBasicMaterial({ map: makeSkyTexture(), depthWrite: false }),
   );
-  sky.position.set(0, 550, -1750);
+  sky.position.set(0, 700, -1750);
   scene.add(sky);
 
   const planet = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: makePlanetTexture(), transparent: true, opacity: 0.95, depthWrite: false }),
   );
-  planet.scale.set(420, 420, 1);
-  // Low in the upper-left sky, inside the camera's visible band: the
-  // camera looks down steeply, so a high planet would sit above the
+  planet.scale.set(380, 380, 1);
+  // Low in the upper-left hall, inside the camera's visible band: the
+  // camera looks down steeply, so a high medallion would sit above the
   // frame and never be seen.
-  planet.position.set(-700, -350, -1600);
+  planet.position.set(-680, -100, -1600);
   scene.add(planet);
 
   // Three star layers (far/mid/near): denser than the old single field,
@@ -466,10 +428,10 @@ export function createRenderer(canvas) {
     return starSeed / 4294967296;
   };
   const starTint = [
-    [1, 1, 1],
-    [0.65, 0.85, 1],
-    [1, 0.75, 0.85],
     [1, 0.85, 0.6],
+    [1, 1, 1],
+    [1, 0.75, 0.5],
+    [0.9, 0.8, 0.6],
   ];
   function starLayer(count, size, baseOpacity) {
     const pos = new Float32Array(count * 3);
@@ -499,24 +461,24 @@ export function createRenderer(canvas) {
   ];
 
   const dusk = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.SpriteMaterial({ map: makeGlowTexture(), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   dusk.scale.set(1900, 1200, 1);
   dusk.position.set(0, 260, -1400);
   scene.add(dusk);
 
-  // Distant towers: dark slabs with lit windows and a red beacon.
-  // Windows use the seeded RNG, so the skyline is the same every run.
+  // Distant columns: dark wood slabs with warm windows and a brass cap.
+  // Windows use the seeded RNG, so the hall is the same every run.
   function distantTower(x, y, z, wdt, hgt, dep) {
     const group = new THREE.Group();
     const tower = new THREE.Mesh(
       new THREE.BoxGeometry(wdt, hgt, dep),
-      new THREE.MeshStandardMaterial({ color: 0x0a0618, roughness: 0.9, metalness: 0.1, emissive: 0x0a0618, emissiveIntensity: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x1a0f06, roughness: 0.9, metalness: 0.1, emissive: 0x1a0f06, emissiveIntensity: 0.3 }),
     );
     group.add(tower);
     const beacon = new THREE.Mesh(
       new THREE.SphereGeometry(6, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff5252 }),
+      new THREE.MeshBasicMaterial({ color: 0xffb020 }),
     );
     beacon.position.y = hgt / 2 + 8;
     group.add(beacon);
@@ -539,8 +501,8 @@ export function createRenderer(canvas) {
   distantTower(760, 340, -1300, 110, 700, 110);
   distantTower(1120, 280, -1200, 140, 580, 130);
 
-  // Ranger signal beams: two searchlights sweeping the sky from the
-  // city below, gold and red. Pivot at the base so they sweep.
+  // Hall light beams: two warm searchlights sweeping the hall from
+  // below, gold and burgundy. Pivot at the base so they sweep.
   const beamTex = makeBeamTexture();
   function signalBeam(color, x, z, phase, baseRot) {
     const geo = new THREE.PlaneGeometry(90, 1200);
@@ -548,17 +510,17 @@ export function createRenderer(canvas) {
     const mat = new THREE.MeshBasicMaterial({ map: beamTex, color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     // Base below the table's far edge, so the beam rises out of the
-    // city behind the table and into the visible sky band.
+    // hall behind the table and into the visible band.
     mesh.position.set(x, -500, z);
     scene.add(mesh);
     return { mesh, phase, base: baseRot };
   }
   const beams = [
     signalBeam(0xffb020, -520, -1200, 0, -0.25),
-    signalBeam(0xe53935, 540, -1250, 2.4, 0.25),
+    signalBeam(0xb03a2e, 540, -1250, 2.4, 0.25),
   ];
 
-  // One meteor at a time: a streak crossing the sky every ~13 s, its
+  // One ember at a time: a streak crossing the hall every ~13 s, its
   // start and direction picked from a seeded list by cycle.
   const meteorMat = new THREE.MeshBasicMaterial({ map: makeStreakTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const meteor = new THREE.Mesh(new THREE.PlaneGeometry(150, 5), meteorMat);
@@ -582,7 +544,7 @@ export function createRenderer(canvas) {
   // The cabinet: a dark slab under the playfield.
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(TABLE_W + 16, 26, TABLE_H + 16),
-    new THREE.MeshStandardMaterial({ color: 0x120a1e, metalness: 0.4, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x2a1608, metalness: 0.35, roughness: 0.5 }),
   );
   base.position.y = -13;
   base.receiveShadow = true;
@@ -601,10 +563,10 @@ export function createRenderer(canvas) {
   // Neon rails: one box per physics wall segment, so what you see is
   // exactly what the ball bounces off.
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0x1a0b12,
+    color: 0x3a2410,
     roughness: 0.4,
     metalness: 0.5,
-    emissive: 0x7f1d1d,
+    emissive: 0x6b4a12,
     emissiveIntensity: 0.4,
   });
   const railTopMat = new THREE.MeshStandardMaterial({
@@ -630,32 +592,32 @@ export function createRenderer(canvas) {
   }
   for (const wall of WALLS) addWall(wall.x1, wall.y1, wall.x2, wall.y2);
   // A bright gold strip along the top of the side rails.
-  addWall(8, 140, 8, 600, 3, 7, railTopMat).position.y = 19.5;
-  addWall(552, 140, 552, 688, 3, 7, railTopMat).position.y = 19.5;
+  addWall(8, 140, 8, 940, 3, 7, railTopMat).position.y = 19.5;
+  addWall(552, 140, 552, 1028, 3, 7, railTopMat).position.y = 19.5;
 
-  // The drain is the villain pit: a dark disc with a glowing red ring
+  // The drain is the cellar: a dark disc with a glowing brass ring
   // and three orbiting sparks, waiting under the flippers.
   const pitGroup = new THREE.Group();
-  pitGroup.position.set(WX(280), 1.5, WZ(692));
+  pitGroup.position.set(WX(280), 1.5, WZ(1052));
   const pitDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(46, 40),
+    new THREE.CircleGeometry(36, 40),
     new THREE.MeshBasicMaterial({ color: 0x000000 }),
   );
   pitDisc.rotation.x = -Math.PI / 2;
   pitGroup.add(pitDisc);
   const pitRing = new THREE.Mesh(
-    new THREE.TorusGeometry(46, 3.5, 8, 48),
+    new THREE.TorusGeometry(36, 3.5, 8, 48),
     new THREE.MeshStandardMaterial({ color: 0x2a0a0a, emissive: RANGER_RED, emissiveIntensity: 1.1, roughness: 0.4 }),
   );
   pitRing.rotation.x = -Math.PI / 2;
   pitRing.position.y = 1;
   pitGroup.add(pitRing);
-  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xff8a80 });
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd54f });
   const sparks = [];
   for (let i = 0; i < 3; i++) {
     const spark = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 8), sparkMat);
     const a = (i / 3) * Math.PI * 2;
-    spark.position.set(Math.cos(a) * 46, 2, Math.sin(a) * 46);
+    spark.position.set(Math.cos(a) * 36, 2, Math.sin(a) * 36);
     pitGroup.add(spark);
     sparks.push(spark);
   }
@@ -665,9 +627,9 @@ export function createRenderer(canvas) {
   const featureGroup = new THREE.Group();
   table.add(featureGroup);
 
-  // Ranger bumpers: shaded spheres with a flat ring and a dark visor, one
-  // per hero in the config — five now, filling the upper flanks. The
-  // letter above each reads its place in R-A-N-G-E.
+  // Jewel bumpers: shaded spheres with a flat ring and a brass band, one
+  // per royal in the config — five now, filling the upper flanks. The
+  // letter above each reads its place in R-O-Y-A-L.
   const bumperMeshes = [];
   for (let i = 0; i < RANGER_BUMPERS.length; i++) {
     const def = RANGER_BUMPERS[i];
@@ -692,11 +654,11 @@ export function createRenderer(canvas) {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 4;
     group.add(ring);
-    // The visor: a dark band across the sphere's face, so it reads as a
-    // helmet, not a ball.
+    // The band: a brass strap across the sphere's face, so it reads as a
+    // jewel set in brass, not a ball.
     const visor = new THREE.Mesh(
       new THREE.BoxGeometry(def.r * 1.15, 7, 10),
-      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2, metalness: 0.6, emissive: 0x111111, emissiveIntensity: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: 0x8a6d1f, roughness: 0.25, metalness: 0.7, emissive: 0x6b4a12, emissiveIntensity: 0.4 }),
     );
     visor.position.set(0, def.r * 0.62, def.r * 0.5);
     visor.rotation.x = -0.5;
@@ -708,80 +670,91 @@ export function createRenderer(canvas) {
     bumperMeshes.push({ group, mat, ringMat: ring.material });
   }
 
-  // The Mecha: a combining robot at the middle of the table, built from
-  // boxes — legs, gold torso, red crest, mismatched shoulders, arms. The
-  // torso flashes and swells on a hit; two drones circle it.
+  // The Grand Wheel: a great brass disc at the middle of the table, the
+  // hall's centerpiece. A thick brass wheel with spokes, a burgundy hub
+  // and a gold rim, turning slowly. Each hit lights one of its three
+  // core lamps; all three lit is the MEGA BURST.
   const mechaGroup = new THREE.Group();
   mechaGroup.position.set(WX(MECHA.x), 0, WZ(MECHA.y));
   const mechaBody = new THREE.Group();
   mechaGroup.add(mechaBody);
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.35, metalness: 0.6 });
   const mechaGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xffb020,
-    roughness: 0.35,
-    metalness: 0.3,
+    color: 0xd4af37,
+    roughness: 0.3,
+    metalness: 0.7,
     emissive: 0xffb020,
     emissiveIntensity: 0.55,
   });
   const mechaRedMat = new THREE.MeshStandardMaterial({
-    color: 0xe53935,
+    color: 0x6b1f2b,
     roughness: 0.35,
     metalness: 0.3,
-    emissive: 0xe53935,
+    emissive: 0xb03a2e,
     emissiveIntensity: 0.55,
   });
   const mechaBlueMat = new THREE.MeshStandardMaterial({
-    color: 0x1e88e5,
+    color: 0x1e5aa8,
     roughness: 0.35,
     metalness: 0.3,
-    emissive: 0x1e88e5,
+    emissive: 0x1e5aa8,
     emissiveIntensity: 0.55,
   });
-  function mechaBox(wdt, hgt, dep, mat, x, y, z) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(wdt, hgt, dep), mat);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mechaBody.add(mesh);
-    return mesh;
+  // The wheel itself: a flat brass disc lying on the playfield.
+  const wheelDisc = new THREE.Mesh(new THREE.CylinderGeometry(MECHA.r, MECHA.r, 10, 40), mechaGoldMat);
+  wheelDisc.position.y = 5;
+  wheelDisc.castShadow = true;
+  mechaBody.add(wheelDisc);
+  // Spokes: six brass bars across the disc face.
+  for (let i = 0; i < 6; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(MECHA.r * 1.7, 3, 7), mechaRedMat);
+    spoke.position.y = 11;
+    spoke.rotation.y = (i / 6) * Math.PI;
+    mechaBody.add(spoke);
   }
-  mechaBox(10, 18, 10, steelMat, -9, 9, 0); // legs
-  mechaBox(10, 18, 10, steelMat, 9, 9, 0);
-  mechaBox(34, 30, 16, mechaGoldMat, 0, 33, 0); // torso
-  mechaBox(10, 8, 2, mechaRedMat, 0, 36, 9); // chest light
-  mechaBox(18, 14, 14, steelMat, 0, 56, 0); // head
-  mechaBox(4, 8, 18, mechaRedMat, 0, 66, 0); // crest
-  mechaBox(14, 10, 14, mechaRedMat, -24, 46, 0); // shoulders
-  mechaBox(14, 10, 14, mechaBlueMat, 24, 46, 0);
-  mechaBox(8, 22, 8, steelMat, -26, 30, 0); // arms
-  mechaBox(8, 22, 8, steelMat, 26, 30, 0);
+  // Burgundy hub and a gold axle cap.
+  const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 16, 20), mechaRedMat);
+  wheelHub.position.y = 8;
+  wheelHub.castShadow = true;
+  mechaBody.add(wheelHub);
+  const wheelCap = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 10), mechaBlueMat);
+  wheelCap.position.y = 18;
+  mechaBody.add(wheelCap);
+  // Gold rim ring around the wheel.
+  const wheelRim = new THREE.Mesh(
+    new THREE.TorusGeometry(MECHA.r + 3, 3, 8, 48),
+    new THREE.MeshStandardMaterial({ color: 0x8a6d1f, emissive: GOLD, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.6 }),
+  );
+  wheelRim.rotation.x = -Math.PI / 2;
+  wheelRim.position.y = 6;
+  mechaBody.add(wheelRim);
   const mechaHalo = new THREE.Mesh(
     new THREE.SphereGeometry(MECHA.r * 1.35, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.12, depthWrite: false }),
   );
   mechaHalo.position.y = MECHA.r;
   mechaGroup.add(mechaHalo);
-  // Three core lamps: each mecha hit lights one; all three lit is the
-  // MEGA BURST. They sit on the launch pad so the progress reads at a look.
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0x241a3d, emissive: 0xffb020, emissiveIntensity: 0.12, roughness: 0.4 });
+  // Three core lamps: each wheel hit lights one; all three lit is the
+  // MEGA BURST. They sit on the dais so the progress reads at a look.
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x241a10, emissive: 0xffb020, emissiveIntensity: 0.12, roughness: 0.4 });
   const mechaLamps = [];
   for (let i = 0; i < 3; i++) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), lampMat.clone());
     const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
-    lamp.position.set(Math.cos(a) * 52, MECHA.r, Math.sin(a) * 52);
+    lamp.position.set(Math.cos(a) * 56, MECHA.r, Math.sin(a) * 56);
     mechaGroup.add(lamp);
     mechaLamps.push(lamp);
   }
-  // Two drones circle the robot — visual only, the robot is the bumper.
-  const droneMat = new THREE.MeshStandardMaterial({ color: 0x9aa0b0, roughness: 0.4, metalness: 0.6, emissive: 0xe53935, emissiveIntensity: 0.5 });
+  // Two brass orbs circle the wheel — visual only, the wheel is the bumper.
+  const droneMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.7, emissive: 0xffb020, emissiveIntensity: 0.5 });
   const drones = [];
   for (let i = 0; i < 2; i++) {
     const drone = new THREE.Mesh(new THREE.SphereGeometry(7, 12, 10), droneMat);
     drone.castShadow = true;
     mechaGroup.add(drone);
-    drones.push({ mesh: drone, radius: 74, speed: 0.9 - i * 0.3, phase: i * Math.PI, tilt: -0.4 });
+    drones.push({ mesh: drone, radius: 78, speed: 0.9 - i * 0.3, phase: i * Math.PI, tilt: -0.4 });
   }
-  const mechaLabel = makeLabel('MECHA 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
-  mechaLabel.position.set(0, 8, 62);
+  const mechaLabel = makeLabel('GRAND WHEEL 150', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
+  mechaLabel.position.set(0, 8, 66);
   mechaGroup.add(mechaLabel);
   featureGroup.add(mechaGroup);
 
@@ -834,22 +807,40 @@ export function createRenderer(canvas) {
   spinnerGroup.add(spinnerLabel);
   featureGroup.add(spinnerGroup);
 
-  // Grunt targets: dark steel slabs with a red eye. They fall flat when
+  // The lower spinner: a second brass bar between the slings, same rules.
+  const spinner2Group = new THREE.Group();
+  spinner2Group.position.set(WX(SPINNER2.x), 0, WZ(SPINNER2.y));
+  const spinner2Post = new THREE.Mesh(
+    new THREE.CylinderGeometry(5, 7, 20, 10),
+    new THREE.MeshStandardMaterial({ color: 0x241a10, roughness: 0.4, metalness: 0.5, emissive: GOLD, emissiveIntensity: 0.4 }),
+  );
+  spinner2Post.position.y = 10;
+  spinner2Group.add(spinner2Post);
+  const spinner2Mat = new THREE.MeshStandardMaterial({
+    color: 0xffe9a8,
+    roughness: 0.25,
+    metalness: 0.6,
+    emissive: GOLD,
+    emissiveIntensity: 0.7,
+  });
+  const spinner2Bar = new THREE.Mesh(new THREE.BoxGeometry(56, 7, 10), spinner2Mat);
+  spinner2Bar.position.y = 22;
+  spinner2Bar.castShadow = true;
+  spinner2Group.add(spinner2Bar);
+  featureGroup.add(spinner2Group);
+
+  // Gilt targets: brass slabs with a burgundy eye. They fall flat when
   // hit, then rise again to arm the next jackpot.
   const targetMeshes = [];
-  for (let i = 0; i < 3; i++) {
-    const def = [
-      { x: 46, y: 300 },
-      { x: 46, y: 350 },
-      { x: 46, y: 400 },
-    ][i];
+  for (let i = 0; i < GRUNT_TARGETS.length; i++) {
+    const def = GRUNT_TARGETS[i];
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x37474f,
+      color: 0x6b4a12,
       roughness: 0.3,
-      metalness: 0.5,
-      emissive: RANGER_RED,
+      metalness: 0.6,
+      emissive: GOLD,
       emissiveIntensity: 0.45,
     });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(26, 34, 8), mat);
@@ -858,7 +849,7 @@ export function createRenderer(canvas) {
     group.add(slab);
     const eye = new THREE.Mesh(
       new THREE.BoxGeometry(16, 4, 2),
-      new THREE.MeshBasicMaterial({ color: 0xff5252 }),
+      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
     );
     eye.position.set(0, 22, 5);
     group.add(eye);
@@ -869,19 +860,50 @@ export function createRenderer(canvas) {
     targetMeshes.push({ group, mat, label, angle: 0 });
   }
 
-  // Slingshots: flat plates with neon edges, built from the same
+  // Gilt targets on the right wall: standalone, worth 250 each. They
+  // fall flat when hit and rise again after a beat.
+  const sideTargetMeshes = [];
+  for (let i = 0; i < SIDE_TARGETS.length; i++) {
+    const def = SIDE_TARGETS[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x6b4a12,
+      roughness: 0.3,
+      metalness: 0.6,
+      emissive: GOLD,
+      emissiveIntensity: 0.45,
+    });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(24, 32, 8), mat);
+    slab.position.y = 16;
+    slab.castShadow = true;
+    group.add(slab);
+    const eye = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 4, 2),
+      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
+    );
+    eye.position.set(0, 21, 5);
+    group.add(eye);
+    const label = makeLabel('G', { size: 36, color: '#ffebee', glow: '#ffb020' });
+    label.position.y = 42;
+    group.add(label);
+    featureGroup.add(group);
+    sideTargetMeshes.push({ group, mat, label, angle: 0 });
+  }
+
+  // Slingshots: wood plates with brass edges, built from the same
   // segments the physics bounces off. Left red, right gold.
   const slingMeshes = [];
   const slingDefs = [
     [
-      [96, 540],
-      [168, 566],
-      [96, 606],
+      [96, 880],
+      [168, 906],
+      [96, 946],
     ],
     [
-      [464, 540],
-      [392, 566],
-      [464, 606],
+      [464, 880],
+      [392, 906],
+      [464, 946],
     ],
   ];
   const slingColors = [RANGER_RED, GOLD];
@@ -896,7 +918,7 @@ export function createRenderer(canvas) {
     const plateGeo = new THREE.ShapeGeometry(shape);
     plateGeo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x2a0a0a,
+      color: 0x4a2a12,
       roughness: 0.45,
       metalness: 0.3,
       emissive: slingColors[s],
@@ -915,7 +937,7 @@ export function createRenderer(canvas) {
     slingMeshes.push({ mat });
   }
 
-  // The Mecha Ramp: two glowing rails arcing up from the mouth over the
+  // The Grand Ramp: two glowing rails arcing up from the mouth over the
   // table, and a pulsing portal ring where the ball enters.
   const rampGroup = new THREE.Group();
   table.add(rampGroup);
@@ -927,7 +949,7 @@ export function createRenderer(canvas) {
     new THREE.Vector3(WX(260), 30, WZ(58)),
   ]);
   const rampMat = new THREE.MeshStandardMaterial({
-    color: 0x7f1d1d,
+    color: 0x6b1f2b,
     roughness: 0.3,
     metalness: 0.4,
     emissive: RANGER_RED,
@@ -957,12 +979,12 @@ export function createRenderer(canvas) {
   portal.rotation.x = -Math.PI / 2;
   portal.position.set(WX(MECHA_RAMP.mouth.x), 4, WZ(MECHA_RAMP.mouth.y));
   rampGroup.add(portal);
-  const rampLabel = makeLabel('MECHA RAMP', { size: 30, color: '#ffcdd2', glow: '#e53935' });
-  rampLabel.position.set(WX(486), 26, WZ(306));
+  const rampLabel = makeLabel('GRAND RAMP', { size: 30, color: '#ffcdd2', glow: '#b03a2e' });
+  rampLabel.position.set(WX(440), 95, WZ(320));
   rampGroup.add(rampLabel);
 
-  // The Ranger Ramp: a second ramp on the upper left, a mirror of the
-  // mecha ramp in gold, with its own pulsing portal.
+  // The Royal Ramp: a second ramp on the upper left, a mirror of the
+  // grand ramp in gold, with its own pulsing portal.
   const rangerCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(WX(92), 6, WZ(180)),
     new THREE.Vector3(WX(130), 55, WZ(120)),
@@ -991,11 +1013,63 @@ export function createRenderer(canvas) {
   rangerPortal.rotation.x = -Math.PI / 2;
   rangerPortal.position.set(WX(RANGER_RAMP.mouth.x), 4, WZ(RANGER_RAMP.mouth.y));
   rampGroup.add(rangerPortal);
-  const rangerLabel = makeLabel('RANGER RAMP', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
-  rangerLabel.position.set(WX(96), 26, WZ(224));
+  const rangerLabel = makeLabel('ROYAL RAMP', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
+  rangerLabel.position.set(WX(80), 95, WZ(260));
   rampGroup.add(rangerLabel);
 
-  // Floating debris beside the table: dark steel lumps drifting in the
+  // Brass bumpers: a second, lower pair — polished brass domes with no
+  // letter, pure points. They flash gold when hit.
+  const brassMeshes = [];
+  for (let i = 0; i < BRASS_BUMPERS.length; i++) {
+    const def = BRASS_BUMPERS[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.25,
+      metalness: 0.7,
+      emissive: GOLD,
+      emissiveIntensity: 0.25,
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(def.r, 24, 18), mat);
+    dome.position.y = def.r;
+    dome.castShadow = true;
+    group.add(dome);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(def.r + 4, 2.5, 8, 40),
+      new THREE.MeshStandardMaterial({ color: 0x241a10, emissive: GOLD, emissiveIntensity: 0.5, roughness: 0.5 }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 4;
+    group.add(ring);
+    featureGroup.add(group);
+    brassMeshes.push({ group, mat });
+  }
+
+  // Rollover lanes: gold rings low on the table that light up when hit.
+  const rollLaneMeshes = [];
+  for (let i = 0; i < LANES.length; i++) {
+    const def = LANES[i];
+    const group = new THREE.Group();
+    group.position.set(WX(def.x), 0, WZ(def.y));
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x241a10,
+      emissive: GOLD,
+      emissiveIntensity: 0.15,
+      roughness: 0.5,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(15, 3.5, 8, 32), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 3;
+    group.add(ring);
+    const label = makeLabel('◆', { size: 40, color: '#ffffff', glow: '#ffb020' });
+    label.position.y = 16;
+    group.add(label);
+    featureGroup.add(group);
+    rollLaneMeshes.push({ group, mat, label });
+  }
+
+  // Floating debris beside the table: dark walnut lumps drifting in the
   // room the machine stands in, clearly outside the playfield.
   const floatDebris = [];
   for (const [rx, ry, rz, rr] of [
@@ -1006,7 +1080,7 @@ export function createRenderer(canvas) {
   ]) {
     const debris = new THREE.Mesh(
       new THREE.IcosahedronGeometry(rr, 0),
-      new THREE.MeshStandardMaterial({ color: 0x37474f, roughness: 0.95, metalness: 0.3, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x4a2f16, roughness: 0.95, metalness: 0.3, flatShading: true }),
     );
     debris.position.set(rx, ry, rz);
     debris.rotation.set(rx * 0.01, ry * 0.01, 0);
@@ -1056,7 +1130,7 @@ export function createRenderer(canvas) {
 
   // ---------------------------------------------------------- plunger
   const plungerGroup = new THREE.Group();
-  plungerGroup.position.set(WX(532), 0, WZ(665));
+  plungerGroup.position.set(WX(532), 0, WZ(1005));
   const plungerHead = new THREE.Mesh(
     new THREE.CylinderGeometry(9, 9, 26, 14),
     new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.25, metalness: 0.8, emissive: 0x334455, emissiveIntensity: 0.4 }),
@@ -1080,10 +1154,10 @@ export function createRenderer(canvas) {
   table.add(plungerGroup);
 
   // ---------------------------------------------------------- balls
-  const ballGeo = new THREE.SphereGeometry(11, 24, 18);
+  const ballGeo = new THREE.SphereGeometry(12, 24, 18);
   // Chrome, but not a mirror: a near-mirror ball with no environment map
   // would reflect only the dark room and read as a black marble.
-  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.22, emissive: 0x2a3440, emissiveIntensity: 0.5 });
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffe9a8, metalness: 0.65, roughness: 0.2, emissive: 0x7a5c00, emissiveIntensity: 0.7 });
   const trailMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.3, depthWrite: false });
   const ballMeshes = new Map(); // ball object -> { mesh, trail: [meshes], hist: [] }
 
@@ -1175,8 +1249,8 @@ export function createRenderer(canvas) {
         floatDivs.set(f, div);
       }
       projV.set(WX(f.x), 30, WZ(f.y)).project(camera);
-      const sx = (projV.x * 0.5 + 0.5) * 680;
-      const sy = (-projV.y * 0.5 + 0.5) * 684;
+      const sx = (projV.x * 0.5 + 0.5) * 800;
+      const sy = (-projV.y * 0.5 + 0.5) * 1088;
       // Score popups enter from scale(0.95) + fade, never from nothing,
       // then rise linearly and fade out. Transform/opacity only, so the
       // per-frame update stays on the compositor.
@@ -1212,7 +1286,7 @@ export function createRenderer(canvas) {
     const dt = Math.min(0.05, Math.max(0, (nowMs - lastNow) / 1000));
     lastNow = nowMs;
 
-    // The villain pit's sparks orbit, the portals breathe (frozen under
+    // The cellar's sparks orbit, the portals breathe (frozen under
     // reduced motion — the flash feedback below still plays).
     if (!REDUCED) pitGroup.rotation.y += dt * 0.6;
     // The sky lives: star layers twinkle, the near stars drift almost
@@ -1247,9 +1321,9 @@ export function createRenderer(canvas) {
     portalMat.emissiveIntensity = 0.8 + G.features.mechaRampFlash * 2;
     rampMat.emissiveIntensity = 0.7 + G.features.mechaRampFlash * 1.6;
 
-    // Ranger bumpers flash and swell when hit: the glow eases out, the
+    // Jewel bumpers flash and swell when hit: the glow eases out, the
     // swell is a spring so the hit pops and settles with a slight
-    // overshoot. A lit ranger burns brighter than an unlit one.
+    // overshoot. A lit royal burns brighter than an unlit one.
     for (let i = 0; i < RANGER_BUMPERS.length; i++) {
       const b = G.features.bumpers[i];
       const visual = bumperMeshes[i];
@@ -1257,8 +1331,8 @@ export function createRenderer(canvas) {
       const s = 1 + springStep(bumperSprings[i], b.flash * 0.12, dt);
       visual.group.scale.set(s, s, s);
     }
-    // The Mecha: the torso breathes, the drones circle, and each hit
-    // lights one core lamp until the MEGA BURST.
+    // The Grand Wheel: the wheel turns slowly, the brass orbs circle, and
+    // each hit lights one core lamp until the MEGA BURST.
     mechaGoldMat.emissiveIntensity = 0.55 + easeOutQuad(G.features.mecha.flash) * 2.4;
     const mechaScale = 1 + springStep(mechaSpring, G.features.mecha.flash * 0.08, dt);
     mechaBody.scale.set(mechaScale, mechaScale, mechaScale);
@@ -1280,9 +1354,27 @@ export function createRenderer(canvas) {
     rangerPortal.scale.set(rangerPulse, rangerPulse, 1);
     rangerPortalMat.emissiveIntensity = 0.8 + G.features.rangerRampFlash * 2;
     rangerMat.emissiveIntensity = 0.7 + G.features.rangerRampFlash * 1.6;
-    // The spinner bar spins to its angle, easing toward it.
+    // The spinner bars spin to their angles, easing toward them.
     spinnerBar.rotation.y += (G.features.spinner.angle - spinnerBar.rotation.y) * Math.min(1, dt * 10);
     spinnerMat.emissiveIntensity = 0.7 + G.features.spinner.flash * 2;
+    spinner2Bar.rotation.y += (G.features.spinner2.angle - spinner2Bar.rotation.y) * Math.min(1, dt * 10);
+    spinner2Mat.emissiveIntensity = 0.7 + G.features.spinner2.flash * 2;
+    // The wheel itself turns, slowly, always.
+    if (!REDUCED) mechaBody.rotation.y += dt * 0.25;
+    // Brass bumpers flash gold when hit.
+    for (let i = 0; i < BRASS_BUMPERS.length; i++) {
+      const b = G.features.brass[i];
+      const visual = brassMeshes[i];
+      visual.mat.emissiveIntensity = 0.25 + easeOutQuad(b.flash) * 2.2;
+      visual.group.scale.set(1 + b.flash * 0.08, 1 + b.flash * 0.08, 1 + b.flash * 0.08);
+    }
+    // Rollover lanes light up.
+    for (let i = 0; i < LANES.length; i++) {
+      const lane = G.features.lanes[i];
+      const visual = rollLaneMeshes[i];
+      visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
+      visual.label.material.color.set(lane.lit ? 0xffffff : 0xb8a8c8);
+    }
     // The floating debris drifts and tumbles slowly.
     if (!REDUCED) {
       for (const rock of floatDebris) {
@@ -1302,10 +1394,19 @@ export function createRenderer(canvas) {
       visual.mat.emissiveIntensity = lane.lit ? 1.8 : lane.flash > 0 ? 1.2 : 0.15;
       visual.label.material.color.set(lane.lit ? 0xffffff : 0xb8a8c8);
     }
-    // Grunts fall flat when hit, then rise again.
+    // Gilt targets fall flat when hit, then rise again.
     for (let i = 0; i < 3; i++) {
       const t = G.features.targets[i];
       const visual = targetMeshes[i];
+      const targetAngle = t.down ? -1.35 : 0;
+      visual.angle += (targetAngle - visual.angle) * Math.min(1, dt * 14);
+      visual.group.rotation.x = visual.angle;
+      visual.label.visible = !t.down;
+      visual.mat.emissiveIntensity = 0.45 + t.flash * 1.8;
+    }
+    for (let i = 0; i < SIDE_TARGETS.length; i++) {
+      const t = G.features.sideTargets[i];
+      const visual = sideTargetMeshes[i];
       const targetAngle = t.down ? -1.35 : 0;
       visual.angle += (targetAngle - visual.angle) * Math.min(1, dt * 14);
       visual.group.rotation.x = visual.angle;
@@ -1321,7 +1422,7 @@ export function createRenderer(canvas) {
       mesh.rotation.y = Math.atan2(-(WZ(seg.y2) - WZ(seg.y1)), WX(seg.x2) - WX(seg.x1));
     }
 
-    // Balls: position, ramp hop, trail, villain-pit drain.
+    // Balls: position, ramp hop, trail, cellar drain.
     const alive = new Set(G.balls);
     for (const [ball] of ballMeshes) {
       if (!alive.has(ball)) removeBallVisual(ball);
@@ -1369,7 +1470,7 @@ export function createRenderer(canvas) {
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
     setText(hud.high, 'high', String(Math.max(G.score, G.highScore)).padStart(7, '0'));
     setText(hud.mult, 'mult', `MULTIPLIER  ×${G.features.multiplier}`);
-    const multColor = G.features.multiplier >= 3 ? '#ff5252' : '#ffb020';
+    const multColor = G.features.multiplier >= 3 ? '#b03a2e' : '#ffb020';
     if (hud.mult && lastHud.multColor !== multColor) {
       lastHud.multColor = multColor;
       hud.mult.style.color = multColor;
@@ -1391,7 +1492,7 @@ export function createRenderer(canvas) {
     setText(hud.orderName, 'orderName', orderName);
     setText(hud.orderObjective, 'orderObjective', orderObjective);
     setText(hud.orderProgress, 'orderProgress', `${order.progress}/${orderTarget} · ${Math.max(0, Math.ceil(order.timeLeft))}s`);
-    // RANGER letters: each chip takes its ranger's colour when lit.
+    // ROYALE letters: each chip takes its jewel's colour when lit.
     hud.letters.forEach((chip, i) => {
       const lit = !!G.features.letters[i];
       const cls = letterClasses[i];
@@ -1402,7 +1503,7 @@ export function createRenderer(canvas) {
         chip.classList.remove(cls);
       }
     });
-    // Mecha Mark ladder: one rung per completed order, eight to MEGA MODE.
+    // Royal Mark ladder: one rung per completed order, eight to MEGA MODE.
     hud.marks.forEach((rung, i) => rung.classList.toggle('on', i < order.marks));
     setText(hud.marksText, 'marksText', order.marks >= 8 ? '8/8 — MEGA MODE!' : `${order.marks}/8 — finish orders to climb`);
     // Table status, right panel.
@@ -1418,8 +1519,8 @@ export function createRenderer(canvas) {
       hud.bottom,
       'bottom',
       multiOn
-        ? `★ MECHA MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
-        : `RANGER RUSH · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
+        ? `★ GRAND MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
+        : `MAHOGANY ROYALE · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
     );
     // Multiball badge: support to the banner's lead — fades in 80ms after
     // the fanfare starts, fade only, no movement.
@@ -1493,8 +1594,8 @@ export function createRenderer(canvas) {
   }
 
   function resize() {
-    const w = canvas.clientWidth || 680;
-    const h = canvas.clientHeight || 684;
+    const w = canvas.clientWidth || 800;
+    const h = canvas.clientHeight || 1088;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

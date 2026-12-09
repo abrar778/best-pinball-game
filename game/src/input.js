@@ -1,4 +1,4 @@
-// Ranger Rush — Mecha Ranger Pinball: input.
+// Mahogany Royale — Grand Hall Pinball: input.
 //
 // One file, one job: turn keys and mouse clicks into game intents — left
 // flipper, right flipper, plunger charge and launch, start, pause, mute.

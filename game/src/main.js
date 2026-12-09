@@ -1,4 +1,4 @@
-// Ranger Rush — Mecha Ranger Pinball: the game itself.
+// Mahogany Royale — Grand Hall Pinball: the game itself.
 //
 // One file, one job: the state machine, the loop, the scoring and the
 // plunger. It wires the physics, the table features, the sound and the
@@ -44,7 +44,7 @@ function mulberry32(seed) {
   };
 }
 
-const HIGH_SCORE_KEY = 'rangerRushHighScore';
+const HIGH_SCORE_KEY = 'mahoganyRoyaleHighScore';
 
 function loadHighScore() {
   try {
@@ -126,17 +126,17 @@ export function makeGame(canvas) {
     G.ballSaveUntil = G.now + BALL_SAVE_SECONDS;
     G.plungerCharge = 0;
     audio.launch();
-    showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#e53935', 2.5);
+    showBanner('BALL SAVE', 'Drain in the first seconds and it comes back', '#b03a2e', 2.5);
   }
 
   function openMultiball() {
-    // The mecha jackpot pays out as two extra balls over the top of the table.
+    // The grand jackpot pays out as two extra balls over the top of the table.
     const rand = Math.random;
     for (let i = 0; i < 2; i++) {
-      const ball = makeBall(280 + (i - 0.5) * 90, 90, (rand() - 0.5) * 360, 120 + rand() * 120);
+      const ball = makeBall(280 + (i - 0.5) * 90, 120, (rand() - 0.5) * 360, 120 + rand() * 120);
       G.balls.push(ball);
     }
-    showBanner('★ MECHA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#e53935', 3);
+    showBanner('★ GRAND JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#b03a2e', 3);
   }
 
   function handleEvents(events) {
@@ -160,6 +160,13 @@ export function makeGame(canvas) {
           audio.starBonus();
           showBanner('STAR BONUS', '+1,000 — all three stars lit', '#ffb020', 2);
           break;
+        case 'laneBonus':
+          audio.starBonus();
+          showBanner('LANE BONUS', 'Both lanes lit — +750', '#ffb020', 2);
+          break;
+        case 'brass':
+          audio.bumper();
+          break;
         case 'ramp':
           audio.ramp();
           break;
@@ -175,7 +182,7 @@ export function makeGame(canvas) {
           break;
         case 'morph':
           audio.morph();
-          showBanner('★ MORPH MODE ★', 'All five rangers lit — +2,500', '#e53935', 2.5);
+          showBanner('★ ROYALE MODE ★', 'All five royals lit — +2,500', '#b03a2e', 2.5);
           break;
         case 'spinner':
           audio.spinner();
@@ -190,18 +197,18 @@ export function makeGame(canvas) {
           break;
         case 'megaMode':
           audio.jackpot();
-          showBanner('★ MEGA MODE ★', '8 marks — the squad combines! +10,000', '#ffb020', 3.5);
+          showBanner('★ MEGA MODE ★', '8 marks — the hall is yours! +10,000', '#ffb020', 3.5);
           break;
         case 'rangerComplete':
           audio.jackpot();
-          showBanner('★ RANGER COMPLETE ★', 'R-A-N-G-E-R — +5,000', '#e53935', 3);
+          showBanner('★ ROYALE COMPLETE ★', 'R-O-Y-A-L-E — +5,000', '#b03a2e', 3);
           break;
         case 'orderExpired':
           showBanner('ORDER EXPIRED', 'The next order is up', '#9fb8c8', 1.5);
           break;
         case 'armed':
           audio.mechaArmed();
-          showBanner('MECHA ARMED', 'Hit the Mecha Ramp to cash 5,000', '#e53935', 2.5);
+          showBanner('JACKPOT ARMED', 'Hit the Grand Ramp to cash 5,000', '#b03a2e', 2.5);
           break;
         case 'jackpot':
           audio.jackpot();
@@ -221,7 +228,7 @@ export function makeGame(canvas) {
     if (G.balls.length > 0) return; // multiball: the game goes on
     if (G.ballSaveUntil > G.now) {
       // The ball save forgives this drain: a fresh ball, no ball lost.
-      showBanner('BALL SAVED', 'The squad gives it back', '#e53935', 2);
+      showBanner('BALL SAVED', 'The hall gives it back', '#b03a2e', 2);
       G.ballsLeft += 1;
       serveBall();
       return;
@@ -229,7 +236,7 @@ export function makeGame(canvas) {
     if (G.features.kickbackArmed) {
       // The kickback fires once: the kicker throws a fresh ball back in.
       G.features.kickbackArmed = false;
-      showBanner('KICKBACK!', 'The mecha throws the ball back', '#ffb020', 2);
+      showBanner('KICKBACK!', 'The brass kicker throws the ball back', '#ffb020', 2);
       G.ballsLeft += 1;
       serveBall();
       return;
@@ -318,17 +325,17 @@ export function makeGame(canvas) {
         G.state = 'ready';
         G.plungerCharge = 0;
         G.ballSaveUntil = 0;
-        showBanner('BACK IN THE LANE', 'Launch it again', '#e53935', 1.5);
+        showBanner('BACK IN THE LANE', 'Launch it again', '#b03a2e', 1.5);
       }
     }
   }
 
-  // The stage is a fixed 1280x720; scale it to fit the window so the
-  // frame is identical at every size, including the 1280x720 screenshots.
+  // The stage is a fixed 900x1280 portrait; scale it to fit the window so
+  // the frame is identical at every size, including the 900x1280 screenshots.
   function resize() {
     const stage = document.getElementById('stage');
     if (!stage) return;
-    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    const s = Math.min(window.innerWidth / 900, window.innerHeight / 1280);
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
     renderer.resize();
   }
@@ -420,7 +427,7 @@ export function makeGame(canvas) {
       G.features.spinner.flash = 1;
       const ball = G.balls[0];
       ball.x = 280;
-      ball.y = 320;
+      ball.y = 700;
       ball.vx = 240 + rand() * 60;
       ball.vy = 180;
       G.state = 'playing';
@@ -445,21 +452,21 @@ export function makeGame(canvas) {
       G.features.modes.mecha.progress = 3;
       G.features.modes.grunt.progress = 2;
       G.features.modes.star.progress = 2;
-      G.features.order.index = 4;
+      G.features.order.index = 5;
       G.features.order.completed = 4;
       G.features.order.marks = 4;
       G.features.order.progress = 1;
       G.features.order.timeLeft = 21;
       const ball = G.balls[0];
       ball.x = 300;
-      ball.y = 260;
+      ball.y = 600;
       ball.vx = 200;
       ball.vy = -260;
-      G.balls.push(makeBall(230, 150, -160, 140));
-      G.balls.push(makeBall(360, 180, 180, 100));
+      G.balls.push(makeBall(230, 420, -160, 140));
+      G.balls.push(makeBall(360, 460, 180, 100));
       G.state = 'playing';
       G.ballSaveUntil = 0;
-      showBanner('★ MECHA JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#e53935', 30);
+      showBanner('★ GRAND JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#b03a2e', 30);
     } else if (shot === 'gameover') {
       G.score = 64230;
       G.highScore = 64230;
@@ -474,7 +481,7 @@ export function makeGame(canvas) {
 
   // A handle for play-testing: the test driver starts games, launches
   // balls and reads the score through this, never by touching internals.
-  window.__rangerRush = {
+  window.__mahoganyRoyale = {
     game: G,
     start: startGame,
     launch(charge = 0.9) {
