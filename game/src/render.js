@@ -1,13 +1,15 @@
-// Mahogany Royale — Grand Hall Pinball: 3D rendering with Three.js (vendored).
+// Mahogany Royale — Midnight Gala: 3D rendering with Three.js (vendored).
 //
 // One file, one job: everything the player sees, in real 3D. The table is
 // a tilted playfield in perspective — a long mahogany hall table under
-// brass rails, five jewel bumpers, a great brass Grand Wheel at the
-// middle, two ramps arcing over the table and a dark cellar drain — lit
-// by a warm key light with real shadows, with a trail on the ball. The
-// physics stays 2D (the same table coordinates the physics uses); this
-// file only maps those numbers onto the 3D scene and paints the DOM score
-// panels beside it.
+// brass rails, five brass-royal bumpers, a great brass Grand Wheel at the
+// middle, two brass ramps arcing over the table and a brass-rimmed cellar
+// drain — lit by a warm key light with real shadows, with a glowing gold
+// trail on the ball. The palette is one warm family throughout —
+// mahogany, brass, gold, amber, honey — so the table reads premium in a
+// still, never a rainbow. The physics stays 2D (the same table
+// coordinates the physics uses); this file only maps those numbers onto
+// the 3D scene and paints the DOM score panels beside it.
 //
 // Three.js r128 is vendored at game/vendor/three.min.js and loaded by a
 // plain script tag in index.html, so `window.THREE` is ready before this
@@ -25,11 +27,14 @@ const THREE = window.THREE;
 const WX = (x) => x - TABLE_W / 2;
 const WZ = (y) => y - TABLE_H / 2;
 
-const RANGER_RED = 0xb03a2e;
-const RANGER_BLUE = 0x1e5aa8;
+// One warm family for every accent on the table — muted garnet, amber,
+// gold, copper, bronze. No blue, pink or green anywhere: the bumpers,
+// wheel, ramps, slings and drain all speak the same brass language.
+const RANGER_RED = 0x8e3b2a;
+const RANGER_BLUE = 0xb07f24;
 const RANGER_YELLOW = 0xd4a017;
-const RANGER_PINK = 0xb03a5b;
-const RANGER_BLACK = 0x1f7a4d;
+const RANGER_PINK = 0x9c6b30;
+const RANGER_BLACK = 0x7d6a35;
 const GOLD = 0xffb020;
 
 // Reduced motion: ambient 3D motion (orbiting drones, drifting debris,
@@ -110,7 +115,9 @@ function makePlayfieldTexture() {
   const ctx = canvas.getContext('2d');
   const base = ctx.createLinearGradient(0, 0, 0, h);
   base.addColorStop(0, '#3a1c09');
+  base.addColorStop(0.25, '#41200c');
   base.addColorStop(0.5, '#47230e');
+  base.addColorStop(0.75, '#3a1c09');
   base.addColorStop(1, '#2a1305');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
@@ -153,9 +160,9 @@ function makePlayfieldTexture() {
     }
   }
   // Warm sheen: a soft radial glow down the middle, like hall light —
-  // faint, so the mood stays dark and rich, never washed out.
+  // present enough to lift the wood, never washed out.
   const sheen = ctx.createRadialGradient(w / 2, h * 0.42, 40 * S, w / 2, h * 0.42, 480 * S);
-  sheen.addColorStop(0, 'rgba(255, 214, 130, 0.07)');
+  sheen.addColorStop(0, 'rgba(255, 214, 130, 0.1)');
   sheen.addColorStop(1, 'rgba(255, 214, 130, 0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, w, h);
@@ -434,12 +441,12 @@ export function createRenderer(canvas) {
   camera.lookAt(0, 0, 120);
 
   // ---------------------------------------------------------- lights
-  // Warm but dim: the hall is a dark luxurious room, so the key light
-  // stays modest and the brass and jewels do the glowing. The ball is
+  // Warm and soft: the hall is a dark luxurious room, so the key light
+  // stays modest and the brass and gold do the glowing. The ball is
   // bright chrome-gold with its own emissive, so it still reads clearly
   // against the dark wood.
-  scene.add(new THREE.AmbientLight(0x8a6d3f, 0.38));
-  const key = new THREE.DirectionalLight(0xffffff, 0.7);
+  scene.add(new THREE.AmbientLight(0x8a6d3f, 0.42));
+  const key = new THREE.DirectionalLight(0xfff2d8, 0.75);
   key.position.set(300, 900, 700);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); // HD shadows: crisp edges under the close camera
@@ -450,7 +457,7 @@ export function createRenderer(canvas) {
   key.shadow.camera.far = 2600;
   key.shadow.bias = -0.0006;
   scene.add(key);
-  const redLight = new THREE.PointLight(RANGER_RED, 0.5, 1100);
+  const redLight = new THREE.PointLight(0xffb020, 0.4, 1100);
   redLight.position.set(-220, 200, -260);
   scene.add(redLight);
   const goldLight = new THREE.PointLight(GOLD, 0.4, 1100);
@@ -585,7 +592,7 @@ export function createRenderer(canvas) {
   }
   const beams = [
     signalBeam(0xffb020, -520, -1200, 0, -0.25),
-    signalBeam(0xb03a2e, 540, -1250, 2.4, 0.25),
+    signalBeam(0xff9a3d, 540, -1250, 2.4, 0.25),
   ];
 
   // One ember at a time: a streak crossing the hall every ~13 s, its
@@ -663,23 +670,31 @@ export function createRenderer(canvas) {
   addWall(8, 140, 8, 940, 3, 7, railTopMat).position.y = 19.5;
   addWall(552, 140, 552, 1028, 3, 7, railTopMat).position.y = 19.5;
 
-  // The drain is the cellar: a dark disc with a glowing brass ring
-  // and three orbiting sparks, waiting under the flippers.
+  // The drain is the cellar: a dark walnut grate with a brass rim, a
+  // thin inner brass ring and three orbiting gold sparks — a designed
+  // cellar mouth under the flippers, never a black void.
   const pitGroup = new THREE.Group();
   pitGroup.position.set(WX(280), 1.5, WZ(1052));
   const pitDisc = new THREE.Mesh(
     new THREE.CircleGeometry(36, 40),
-    new THREE.MeshBasicMaterial({ color: 0x000000 }),
+    new THREE.MeshBasicMaterial({ color: 0x140a04 }),
   );
   pitDisc.rotation.x = -Math.PI / 2;
   pitGroup.add(pitDisc);
   const pitRing = new THREE.Mesh(
     new THREE.TorusGeometry(36, 3.5, 8, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a0a0a, emissive: RANGER_RED, emissiveIntensity: 1.1, roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0x8a6d1f, emissive: GOLD, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.6 }),
   );
   pitRing.rotation.x = -Math.PI / 2;
   pitRing.position.y = 1;
   pitGroup.add(pitRing);
+  const pitInner = new THREE.Mesh(
+    new THREE.TorusGeometry(24, 1.5, 8, 40),
+    new THREE.MeshStandardMaterial({ color: 0xd4af37, emissive: GOLD, emissiveIntensity: 0.5, roughness: 0.3, metalness: 0.7 }),
+  );
+  pitInner.rotation.x = -Math.PI / 2;
+  pitInner.position.y = 1;
+  pitGroup.add(pitInner);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd54f });
   const sparks = [];
   for (let i = 0; i < 3; i++) {
@@ -717,7 +732,7 @@ export function createRenderer(canvas) {
     group.add(sphere);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(def.r + 5, 2.5, 8, 40),
-      new THREE.MeshStandardMaterial({ color: 0x1a1030, emissive: bumperColor, emissiveIntensity: 0.5, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: 0x241505, emissive: bumperColor, emissiveIntensity: 0.5, roughness: 0.5 }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 4;
@@ -731,7 +746,7 @@ export function createRenderer(canvas) {
     visor.position.set(0, def.r * 0.62, def.r * 0.5);
     visor.rotation.x = -0.5;
     group.add(visor);
-    const label = makeLabel(def.letter, { size: 44, color: '#ffffff', glow: '#ffffff' });
+    const label = makeLabel(def.letter, { size: 44, color: '#ffd54f', glow: '#ffb020' });
     label.position.set(0, 18, 0);
     group.add(label);
     featureGroup.add(group);
@@ -754,17 +769,17 @@ export function createRenderer(canvas) {
     emissiveIntensity: 0.55,
   });
   const mechaRedMat = new THREE.MeshStandardMaterial({
-    color: 0x6b1f2b,
+    color: 0x4a2f08,
     roughness: 0.35,
-    metalness: 0.3,
-    emissive: 0xb03a2e,
-    emissiveIntensity: 0.55,
+    metalness: 0.5,
+    emissive: 0xffb020,
+    emissiveIntensity: 0.35,
   });
   const mechaBlueMat = new THREE.MeshStandardMaterial({
-    color: 0x1e5aa8,
-    roughness: 0.35,
-    metalness: 0.3,
-    emissive: 0x1e5aa8,
+    color: 0xd4af37,
+    roughness: 0.3,
+    metalness: 0.7,
+    emissive: 0xffb020,
     emissiveIntensity: 0.55,
   });
   // The wheel itself: a flat brass disc lying on the playfield.
@@ -835,7 +850,7 @@ export function createRenderer(canvas) {
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x1a1030,
+      color: 0x241505,
       emissive: GOLD,
       emissiveIntensity: 0.15,
       roughness: 0.5,
@@ -859,7 +874,7 @@ export function createRenderer(canvas) {
     const group = new THREE.Group();
     group.position.set(WX(def.x), 0, WZ(def.y));
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x1a1030,
+      color: 0x241505,
       emissive: GOLD,
       emissiveIntensity: 0.15,
       roughness: 0.5,
@@ -881,7 +896,7 @@ export function createRenderer(canvas) {
   spinnerGroup.position.set(WX(SPINNER.x), 0, WZ(SPINNER.y));
   const spinnerPost = new THREE.Mesh(
     new THREE.CylinderGeometry(5, 7, 20, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.4, metalness: 0.5, emissive: GOLD, emissiveIntensity: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0x241505, roughness: 0.4, metalness: 0.5, emissive: GOLD, emissiveIntensity: 0.4 }),
   );
   spinnerPost.position.y = 10;
   spinnerGroup.add(spinnerPost);
@@ -943,11 +958,11 @@ export function createRenderer(canvas) {
     group.add(slab);
     const eye = new THREE.Mesh(
       new THREE.BoxGeometry(16, 4, 2),
-      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
+      new THREE.MeshBasicMaterial({ color: 0xffb020 }),
     );
     eye.position.set(0, 22, 5);
     group.add(eye);
-    const label = makeLabel('G', { size: 40, color: '#ffebee', glow: '#e53935' });
+    const label = makeLabel('G', { size: 40, color: '#ffe9a8', glow: '#ffb020' });
     label.position.y = 44;
     group.add(label);
     featureGroup.add(group);
@@ -974,7 +989,7 @@ export function createRenderer(canvas) {
     group.add(slab);
     const eye = new THREE.Mesh(
       new THREE.BoxGeometry(14, 4, 2),
-      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
+      new THREE.MeshBasicMaterial({ color: 0xffb020 }),
     );
     eye.position.set(0, 21, 5);
     group.add(eye);
@@ -1006,7 +1021,7 @@ export function createRenderer(canvas) {
     group.add(slab);
     const eye = new THREE.Mesh(
       new THREE.BoxGeometry(14, 4, 2),
-      new THREE.MeshBasicMaterial({ color: 0xb03a2e }),
+      new THREE.MeshBasicMaterial({ color: 0xffb020 }),
     );
     eye.position.set(0, 21, 5);
     group.add(eye);
@@ -1018,7 +1033,7 @@ export function createRenderer(canvas) {
   }
 
   // Slingshots: wood plates with brass edges, built from the same
-  // segments the physics bounces off. Left red, right gold.
+  // segments the physics bounces off. Both gold, one language.
   const slingMeshes = [];
   const slingDefs = [
     [
@@ -1032,7 +1047,7 @@ export function createRenderer(canvas) {
       [464, 946],
     ],
   ];
-  const slingColors = [RANGER_RED, GOLD];
+  const slingColors = [GOLD, GOLD];
   for (let s = 0; s < slingDefs.length; s++) {
     const tri = slingDefs[s];
     const group = new THREE.Group();
@@ -1075,11 +1090,11 @@ export function createRenderer(canvas) {
     new THREE.Vector3(WX(260), 30, WZ(58)),
   ]);
   const rampMat = new THREE.MeshStandardMaterial({
-    color: 0x6b1f2b,
+    color: 0x6b4a12,
     roughness: 0.3,
-    metalness: 0.4,
-    emissive: RANGER_RED,
-    emissiveIntensity: 0.8,
+    metalness: 0.5,
+    emissive: GOLD,
+    emissiveIntensity: 0.6,
   });
   const rampTube = new THREE.Mesh(new THREE.TubeGeometry(rampCurve, 32, 8, 10), rampMat);
   rampTube.castShadow = true;
@@ -1095,17 +1110,17 @@ export function createRenderer(canvas) {
   rampTube2.castShadow = true;
   rampGroup.add(rampTube2);
   const portalMat = new THREE.MeshStandardMaterial({
-    color: 0x330000,
+    color: 0x2a1c05,
     roughness: 0.3,
     metalness: 0.3,
-    emissive: RANGER_RED,
+    emissive: GOLD,
     emissiveIntensity: 1.0,
   });
   const portal = new THREE.Mesh(new THREE.TorusGeometry(MECHA_RAMP.mouth.r, 3.5, 8, 40), portalMat);
   portal.rotation.x = -Math.PI / 2;
   portal.position.set(WX(MECHA_RAMP.mouth.x), 4, WZ(MECHA_RAMP.mouth.y));
   rampGroup.add(portal);
-  const rampLabel = makeLabel('GRAND RAMP', { size: 30, color: '#ffcdd2', glow: '#b03a2e' });
+  const rampLabel = makeLabel('GRAND RAMP', { size: 30, color: '#ffe9a8', glow: '#ffb020' });
   rampLabel.position.set(WX(440), 95, WZ(320));
   rampGroup.add(rampLabel);
 
@@ -1280,11 +1295,24 @@ export function createRenderer(canvas) {
   table.add(plungerGroup);
 
   // ---------------------------------------------------------- balls
-  const ballGeo = new THREE.SphereGeometry(12, 24, 18);
+  const ballGeo = new THREE.SphereGeometry(14, 24, 18);
   // Chrome, but not a mirror: a near-mirror ball with no environment map
   // would reflect only the dark room and read as a black marble.
-  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffe9a8, metalness: 0.65, roughness: 0.2, emissive: 0x7a5c00, emissiveIntensity: 0.7 });
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xfff6c8, metalness: 0.65, roughness: 0.18, emissive: 0x9a7b00, emissiveIntensity: 1.0 });
   const trailMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.3, depthWrite: false });
+  // A soft gold halo around the ball, so it never hides in the wood:
+  // one radial-gradient sprite, additive, riding on the ball mesh.
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = 64;
+  glowCanvas.height = 64;
+  const glowCtx = glowCanvas.getContext('2d');
+  const glowGrad = glowCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glowGrad.addColorStop(0, 'rgba(255, 213, 79, 0.55)');
+  glowGrad.addColorStop(0.5, 'rgba(255, 176, 32, 0.18)');
+  glowGrad.addColorStop(1, 'rgba(255, 176, 32, 0)');
+  glowCtx.fillStyle = glowGrad;
+  glowCtx.fillRect(0, 0, 64, 64);
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
   const ballMeshes = new Map(); // ball object -> { mesh, trail: [meshes], hist: [] }
 
   function getBallVisual(ball) {
@@ -1300,11 +1328,16 @@ export function createRenderer(canvas) {
       );
       seam.position.set(0, 0, 10.5);
       mesh.add(seam);
+      // The halo rides the ball: a soft gold glow that keeps it readable
+      // against the dark wood from any distance.
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false }));
+      halo.scale.set(64, 64, 1);
+      mesh.add(halo);
       table.add(mesh);
       const trail = [];
       for (let i = 0; i < 5; i++) {
-        const ghost = new THREE.Mesh(new THREE.SphereGeometry(7 - i, 10, 8), trailMat.clone());
-        ghost.material.opacity = 0.26 - i * 0.045;
+        const ghost = new THREE.Mesh(new THREE.SphereGeometry(8 - i, 10, 8), trailMat.clone());
+        ghost.material.opacity = 0.3 - i * 0.05;
         table.add(ghost);
         trail.push(ghost);
       }
@@ -1442,6 +1475,7 @@ export function createRenderer(canvas) {
     statusKick: $('hud-status-kick'),
     statusMulti: $('hud-status-multi'),
     statusRoyale: $('hud-status-royale'),
+    statusGala: $('hud-status-gala'),
     statusOrders: $('hud-status-orders'),
     multiball: $('hud-multiball'),
     ballSave: $('hud-ballsave'),
@@ -1487,6 +1521,17 @@ export function createRenderer(canvas) {
 
   function drawFloats(G) {
     if (!hud.floats) return;
+    // While a big banner is up it owns the middle of the table: score
+    // popups rising through the same band would collide with its text
+    // (the old MEGA BURST garble), so they wait the banner out.
+    if (G.banner && G.bannerUntil > G.now) {
+      for (const [, div] of floatDivs) {
+        div.remove();
+        floatPool.push(div);
+      }
+      floatDivs.clear();
+      return;
+    }
     const seen = new Set();
     for (const f of G.floats) {
       seen.add(f);
@@ -1710,8 +1755,8 @@ export function createRenderer(canvas) {
     burstOnEdge('sp1', G.features.spinner.flash, SPINNER.x, SPINNER.y, 6, 0xffd54f);
     burstOnEdge('sp2', G.features.spinner2.flash, SPINNER2.x, SPINNER2.y, 6, 0xffd54f);
     for (let i = 0; i < 3; i++) {
-      burstOnEdge(`t${i}`, G.features.targets[i].flash, GRUNT_TARGETS[i].x, GRUNT_TARGETS[i].y, 8, 0xb03a2e);
-      burstOnEdge(`st${i}`, G.features.sideTargets[i].flash, SIDE_TARGETS[i].x, SIDE_TARGETS[i].y, 8, 0xb03a2e);
+      burstOnEdge(`t${i}`, G.features.targets[i].flash, GRUNT_TARGETS[i].x, GRUNT_TARGETS[i].y, 8, 0xffb020);
+      burstOnEdge(`st${i}`, G.features.sideTargets[i].flash, SIDE_TARGETS[i].x, SIDE_TARGETS[i].y, 8, 0xffb020);
       burstOnEdge(`rb${i}`, G.features.royalBank[i].flash, ROYAL_BANK[i].x, ROYAL_BANK[i].y, 8, 0xffb020);
       burstOnEdge(`star${i}`, G.features.starLanes[i].flash, STAR_LANES[i].x, STAR_LANES[i].y, 6, 0xffd54f);
     }
@@ -1721,9 +1766,9 @@ export function createRenderer(canvas) {
     for (let i = 0; i < LANES.length; i++) {
       burstOnEdge(`lane${i}`, G.features.lanes[i].flash, LANES[i].x, LANES[i].y, 6, 0xffd54f);
     }
-    burstOnEdge('sl0', G.features.slings[0].flash, 132, 893, 8, 0xb03a2e);
+    burstOnEdge('sl0', G.features.slings[0].flash, 132, 893, 8, 0xffb020);
     burstOnEdge('sl1', G.features.slings[1].flash, 428, 893, 8, 0xffb020);
-    burstOnEdge('ramp', G.features.mechaRampFlash, MECHA_RAMP.mouth.x, MECHA_RAMP.mouth.y, 12, 0xb03a2e);
+    burstOnEdge('ramp', G.features.mechaRampFlash, MECHA_RAMP.mouth.x, MECHA_RAMP.mouth.y, 12, 0xffb020);
     burstOnEdge('rangerRamp', G.features.rangerRampFlash, RANGER_RAMP.mouth.x, RANGER_RAMP.mouth.y, 12, 0xffb020);
 
     // Flippers follow the physics segment exactly.
@@ -1793,7 +1838,9 @@ export function createRenderer(canvas) {
 
     // ---------------------------------------------------------- DOM HUD
     setText(hud.score, 'score', String(G.score).padStart(7, '0'));
-    setText(hud.high, 'high', String(Math.max(G.score, G.highScore)).padStart(7, '0'));
+    // TO BEAT never shows an unreachable number: the display caps at
+    // 999,999, and a real high score is the board's top entry.
+    setText(hud.high, 'high', String(Math.min(Math.max(G.score, G.highScore), 999999)).padStart(7, '0'));
     // TIME RUSH: the top bar swaps TO BEAT for the clock — big and gold,
     // turning burgundy in the last ten seconds. NORMAL keeps TO BEAT.
     const isTime = G.mode === 'time';
@@ -1879,23 +1926,37 @@ export function createRenderer(canvas) {
     // Table status, right panel.
     const multiLeft = Math.max(0, G.features.jackpotUntil - G.now);
     const royaleLeft = Math.max(0, G.features.royaleUntil - G.now);
+    const galaLeft = Math.max(0, G.features.galaUntil - G.now);
+    const galaNext = Math.max(0, Math.ceil(G.features.galaNextAt - G.now));
     setText(hud.statusSave, 'statusSave', G.ballSaveUntil > G.now && G.state === 'playing' ? 'BALL SAVE — ON' : 'BALL SAVE —');
     setText(hud.statusKick, 'statusKick', G.features.kickbackArmed ? 'KICKBACK — ARMED' : 'KICKBACK —');
     setText(hud.statusMulti, 'statusMulti', multiLeft > 0 ? `MULTIBALL — ${Math.ceil(multiLeft)}s` : 'MULTIBALL —');
     setText(hud.statusRoyale, 'statusRoyale', royaleLeft > 0 ? `GRAND ROYALE — ${Math.ceil(royaleLeft)}s` : 'GRAND ROYALE —');
+    setText(
+      hud.statusGala,
+      'statusGala',
+      galaLeft > 0
+        ? `GALA HOUR — ${Math.ceil(galaLeft)}s · 2×`
+        : G.state === 'playing'
+          ? `GALA HOUR — ${galaNext}s`
+          : 'GALA HOUR —',
+    );
     setText(hud.statusOrders, 'statusOrders', `ORDERS — ${order.completed}/12`);
     // Bottom bar: the live line under the table.
     const ballsTotal = G.balls.length + G.ballsLeft;
     const multiOn = G.features.jackpotUntil > G.now;
     const royaleOn = G.features.royaleUntil > G.now;
+    const galaOn = galaLeft > 0;
     setText(
       hud.bottom,
       'bottom',
       royaleOn
         ? `★ GRAND ROYALE ★ · 2× POINTS · ${ballsTotal} BALLS · ORDER ${order.index + 1}/12`
-        : multiOn
-          ? `★ GRAND MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
-          : `MAHOGANY ROYALE · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
+        : galaOn
+          ? `★ GALA HOUR ★ · 2× POINTS · ${ballsTotal} BALLS · ORDER ${order.index + 1}/12`
+          : multiOn
+            ? `★ GRAND MULTIBALL ★ · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`
+            : `MAHOGANY ROYALE · ${ballsTotal} BALLS · JACKPOT +5,000 · ORDER ${order.index + 1}/12`,
     );
     // Multiball badge: support to the banner's lead — fades in 80ms after
     // the fanfare starts, fade only, no movement.

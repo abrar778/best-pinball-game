@@ -89,6 +89,8 @@ export function makeFeatures() {
     megaModeDone: false, // the 8-mark MEGA MODE paid once a game
     royaleUntil: 0, // GRAND ROYALE window end, in game seconds
     royaleDone: false, // the 12-order GRAND ROYALE paid once a game
+    galaUntil: 0, // GALA HOUR window end, in game seconds
+    galaNextAt: 0, // next GALA HOUR start, in game seconds
     // Hit counts, for the play-test driver, the HUD and the orders.
     counts: {
       bumper: 0,

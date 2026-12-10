@@ -17,7 +17,7 @@
 export const TABLE_W = 560;
 export const TABLE_H = 1060;
 
-export const BALL_RADIUS = 11;
+export const BALL_RADIUS = 13;
 export const GRAVITY = 1500; // px per second squared
 export const MAX_BALL_SPEED = 2000; // the launch is the fastest the ball goes
 export const WALL_BOUNCE = 0.35; // wall restitution
@@ -45,7 +45,12 @@ export const PLUNGE_MIN = 1760; // launch speed, weakest charge
 export const PLUNGE_MAX = 1860; // launch speed, full charge
 export const BALL_SAVE_SECONDS = 6; // drains inside this window are forgiven
 
-// ------------------------------------------------------------------ walls
+// GALA HOUR: the Midnight Gala strikes on a timer — the first gala
+// 45 seconds into a game, then every 60 seconds, 15 seconds of double
+// points on everything. It is the night playing along with the player.
+export const GALA_FIRST_SECONDS = 45;
+export const GALA_INTERVAL_SECONDS = 60;
+export const GALA_DURATION_SECONDS = 15;
 //
 // The table is a list of wall segments. The top is a half-ellipse arch, the
 // sides are straight, the bottom is two slanted guides that feed the
@@ -103,16 +108,18 @@ export const PLUNGER_SPOT = { x: 532, y: 1005 };
 
 // ------------------------------------------------------------------ features
 
-// Jewel bumpers: five royals, one per jewel, spelling R-O-Y-A-L. Hit one
-// to light its royal; light all five and the hall goes ROYALE MODE —
-// +2,500 and the letters reset for the next round. The sixth letter, the
-// final E of ROYALE, lights only when the grand jackpot fires.
+// Brass-royal bumpers: five royals in one warm family — muted garnet,
+// amber, gold, copper and bronze — so the table reads as one elegant
+// mahogany-and-brass hall, never a rainbow. Hit one to light its royal;
+// light all five and the hall goes ROYALE MODE — +2,500 and the letters
+// reset for the next round. The sixth letter, the final E of ROYALE,
+// lights only when the grand jackpot fires.
 export const RANGER_BUMPERS = [
-  { x: 280, y: 168, r: 26, score: 100, letter: 'R', color: 0xc0392b },
-  { x: 150, y: 220, r: 26, score: 100, letter: 'O', color: 0x1e5aa8 },
+  { x: 280, y: 168, r: 26, score: 100, letter: 'R', color: 0x8e3b2a },
+  { x: 150, y: 220, r: 26, score: 100, letter: 'O', color: 0xb07f24 },
   { x: 410, y: 220, r: 26, score: 100, letter: 'Y', color: 0xd4a017 },
-  { x: 95, y: 310, r: 26, score: 100, letter: 'A', color: 0xb03a5b },
-  { x: 455, y: 335, r: 26, score: 100, letter: 'L', color: 0x1f7a4d },
+  { x: 95, y: 310, r: 26, score: 100, letter: 'A', color: 0x9c6b30 },
+  { x: 455, y: 335, r: 26, score: 100, letter: 'L', color: 0x7d6a35 },
 ];
 
 // The letters of ROYALE, in panel order. The first five come from the

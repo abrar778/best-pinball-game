@@ -1,4 +1,6 @@
-// Mahogany Royale — Grand Hall Pinball: the game itself.
+// Mahogany Royale — Midnight Gala: the game itself. The grand hall
+// pinball table, now with the GALA HOUR — every 45 seconds the hall
+// lights up for 15 seconds of double points.
 //
 // One file, one job: the state machine, the loop, the scoring and the
 // plunger. It wires the physics, the table features, the sound and the
@@ -21,6 +23,9 @@ import {
   MULTIBALL_SECONDS,
   ORDERS,
   ORDER_SECONDS,
+  GALA_FIRST_SECONDS,
+  GALA_INTERVAL_SECONDS,
+  GALA_DURATION_SECONDS,
 } from './config.js';
 import { MODES, canBuyBall, drainOutcome, nextTimeLeft, skillShot } from './modes.js';
 import {
@@ -135,6 +140,9 @@ export function makeGame(canvas) {
     G.lastEntry = null;
     G.ballSaveUntil = 0;
     G.paused = false;
+    // GALA HOUR: the first gala strikes 45 seconds into the game.
+    G.features.galaUntil = 0;
+    G.features.galaNextAt = G.now + GALA_FIRST_SECONDS;
     serveBall();
     audio.start();
   }
@@ -227,9 +235,13 @@ export function makeGame(canvas) {
   }
 
   function handleEvents(events) {
+    // GALA HOUR doubles everything that lands while it is on — the one
+    // choke point every point passes through, so bonuses double too.
+    const galaOn = G.features.galaUntil > G.now;
     for (const ev of events) {
-      G.score += ev.points;
-      if (ev.points > 0) addFloat(ev.x, ev.y - 18, `+${ev.points.toLocaleString()}`, '#f5c542');
+      const pts = galaOn ? ev.points * 2 : ev.points;
+      G.score += pts;
+      if (pts > 0) addFloat(ev.x, ev.y - 18, `+${pts.toLocaleString()}`, galaOn ? '#ffd54f' : '#f5c542');
       switch (ev.type) {
         case 'bumper':
           audio.bumper();
@@ -399,6 +411,19 @@ export function makeGame(canvas) {
     G.now += dt;
     const tickEvents = tickFeatures(G.features, dt, G.now, G.state === 'playing');
     handleEvents(tickEvents);
+    // GALA HOUR: on a timer while a game is live — 15 seconds of double
+    // points, then the next gala is scheduled an interval later.
+    if (G.state === 'playing') {
+      const f = G.features;
+      if (f.galaUntil > 0 && G.now >= f.galaUntil) {
+        f.galaUntil = 0;
+        f.galaNextAt = G.now + GALA_INTERVAL_SECONDS;
+      } else if (f.galaUntil === 0 && G.now >= f.galaNextAt) {
+        f.galaUntil = G.now + GALA_DURATION_SECONDS;
+        showBanner('★ GALA HOUR ★', 'The hall is lit — everything pays double for 15 seconds', '#ffd54f', 3);
+        audio.mega();
+      }
+    }
     for (const f of G.floats) f.life -= dt;
     G.floats = G.floats.filter((f) => f.life > 0);
 
@@ -601,11 +626,12 @@ export function makeGame(canvas) {
     startGame();
     if (shot === 'play') {
       // The action shot plays TIME RUSH, so the HUD clock is on show:
-      // 73 seconds left reads 01:13, big in the top bar.
+      // 73 seconds left reads 01:13, big in the top bar. The ball sits
+      // mid-table, bright against the wood, on its way up to the bumpers.
       G.mode = MODES.TIME;
       G.timeLeft = 73;
       G.score = 12450;
-      G.highScore = 10000000;
+      G.highScore = 25000;
       G.features.combo = 10;
       G.features.multiplier = 3;
       G.features.bumpers[0].lit = true;
@@ -625,16 +651,18 @@ export function makeGame(canvas) {
       G.features.mecha.flash = 1;
       G.features.spinner.flash = 1;
       const ball = G.balls[0];
-      ball.x = 280;
-      ball.y = 700;
-      ball.vx = 240 + rand() * 60;
-      ball.vy = 180;
+      ball.x = 300;
+      ball.y = 620;
+      ball.vx = 200 + rand() * 60;
+      ball.vy = -220;
       G.state = 'playing';
       G.ballSaveUntil = 0;
     } else if (shot === 'jackpot') {
-      G.score = 87500;
-      G.highScore = 10000000;
-      G.features.combo = 20;
+      // The jackpot shot is the MEGA BURST moment: the big banner up,
+      // three balls live in multiball, every royal lit, combo 24 at ×5.
+      G.score = 132400;
+      G.highScore = 25000;
+      G.features.combo = 24;
       G.features.multiplier = 5;
       G.features.jackpotUntil = G.now + MULTIBALL_SECONDS;
       G.features.bumpers.forEach((b) => {
@@ -667,18 +695,18 @@ export function makeGame(canvas) {
       ball.y = 600;
       ball.vx = 200;
       ball.vy = -260;
-      G.balls.push(makeBall(230, 420, -160, 140));
-      G.balls.push(makeBall(360, 460, 180, 100));
+      G.balls.push(makeBall(210, 430, -160, 140));
+      G.balls.push(makeBall(370, 470, 180, 100));
       G.state = 'playing';
       G.ballSaveUntil = 0;
-      showBanner('★ GRAND JACKPOT ★', 'Multiball — bumpers pay double for 20 seconds', '#b03a2e', 30);
+      showBanner('★ MEGA BURST ★', '+2,500 · Kickback armed', '#ffb020', 30);
     } else if (shot === 'gameover') {
       // The game-over shot is a TIME RUSH ending: the clock ran out,
       // the big text reads TIME UP, and the saved entry wears its T.
       G.mode = MODES.TIME;
       G.endReason = 'time';
-      G.score = 64230;
-      G.highScore = 64230;
+      G.score = 78400;
+      G.highScore = 78400;
       G.balls = [];
       G.ballsLeft = 0;
       G.state = 'gameover';
@@ -738,6 +766,8 @@ export function makeGame(canvas) {
         pendingEntry: G.pendingEntry ? { ...G.pendingEntry } : null,
         boardVersion: G.boardVersion,
         multiplier: G.features.multiplier,
+        galaActive: G.features.galaUntil > G.now,
+        galaNextIn: Math.max(0, Math.ceil(G.features.galaNextAt - G.now)),
         jackpotArmed: G.features.jackpotArmed,
         kickbackArmed: G.features.kickbackArmed,
         letters: [...G.features.letters],
