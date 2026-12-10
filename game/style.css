@@ -339,11 +339,11 @@ canvas#game {
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
-.letter.lit-r { background: #c0392b; border-color: #ffcdd2; color: #fff; box-shadow: 0 0 14px rgba(192, 57, 43, 0.9); }
-.letter.lit-a { background: #1e5aa8; border-color: #bbdefb; color: #fff; box-shadow: 0 0 14px rgba(30, 90, 168, 0.9); }
+.letter.lit-r { background: #8e3b2a; border-color: #e8a88f; color: #fff; box-shadow: 0 0 14px rgba(142, 59, 42, 0.9); }
+.letter.lit-a { background: #b07f24; border-color: #ffe082; color: #fff; box-shadow: 0 0 14px rgba(176, 127, 36, 0.9); }
 .letter.lit-n { background: #d4a017; border-color: #fff9c4; color: #4e342e; box-shadow: 0 0 14px rgba(212, 160, 23, 0.9); }
-.letter.lit-g { background: #b03a5b; border-color: #f8bbd0; color: #fff; box-shadow: 0 0 14px rgba(176, 58, 91, 0.9); }
-.letter.lit-e { background: #1f7a4d; border-color: #c8e6c9; color: #fff; box-shadow: 0 0 14px rgba(31, 122, 77, 0.9); }
+.letter.lit-g { background: #9c6b30; border-color: #ffe0b2; color: #fff; box-shadow: 0 0 14px rgba(156, 107, 48, 0.9); }
+.letter.lit-e { background: #7d6a35; border-color: #fff8e1; color: #fff; box-shadow: 0 0 14px rgba(125, 106, 53, 0.9); }
 .letter.lit-r2 { background: #ffb020; border-color: #ffe082; color: #4e342e; box-shadow: 0 0 14px rgba(255, 176, 32, 0.9); }
 
 /* Royal Mark ladder: eight rungs, filled gold as orders complete. */
@@ -467,9 +467,10 @@ canvas#game {
   width: 520px;
   box-sizing: border-box;
   padding: 20px 16px;
-  background: rgba(12, 6, 2, 0.9);
+  background: rgba(16, 9, 3, 0.96);
   border: 3px solid #8a6d1f;
   border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 24px rgba(255, 176, 32, 0.15);
   text-align: center;
   pointer-events: none;
 }
@@ -496,7 +497,7 @@ canvas#game {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 5, 1, 0.9);
+  background: rgba(10, 5, 1, 0.82);
   text-align: center;
   z-index: 5;
   cursor: pointer;
@@ -599,10 +600,10 @@ canvas#game {
 }
 
 .gameover-big {
-  color: var(--burgundy);
+  color: var(--gold);
   font-size: 52px;
   font-weight: bold;
-  text-shadow: 0 0 24px rgba(176, 58, 46, 0.8);
+  text-shadow: 0 0 24px rgba(255, 176, 32, 0.8);
 }
 
 .go-score {
