@@ -1,16 +1,21 @@
-// Mahogany Royale — Grand Hall Pinball, the make.fun entry for
+// Mahogany Royale — Midnight Gala, the make.fun entry for
 // "Make the best pinball game" (competition best-pinball-game-20261208-1600).
 //
 // A tall 3D grand-hall pinball table in mahogany, brass and gold — five
-// jewel bumpers, four brass bumpers, a great spinning Grand Wheel
+// brass-royal bumpers, four brass bumpers, a great spinning Grand Wheel
 // centerpiece with orbiting brass orbs, a Grand Ramp and a Royal Ramp,
 // two spinners, star lanes, rollover lanes, gilt targets on both walls,
-// a cellar drain, four modes, a live order system with a 45s timer, a
-// Royal Mark ladder and a kickback — played in a desktop browser from
-// static files, no network, all original art and synthesized sound. The
-// 3D is real: Three.js r128, vendored as game/vendor/three.min.js,
-// renders the tilted table in perspective with lighting, shadows and a
-// gold trail, while the physics stays a reliable 2D plane underneath.
+// a brass-rimmed cellar drain, four modes, a live order system with a
+// 45s timer, a Royal Mark ladder, a kickback — and the GALA HOUR: every
+// 45 seconds the hall lights up for 15 seconds of double points. Played
+// in a desktop browser from static files, no network, all original art
+// and synthesized sound. The 3D is real: Three.js r128, vendored as
+// game/vendor/three.min.js, renders the tilted table in perspective with
+// lighting, shadows and a glowing gold trail on the ball, while the
+// physics stays a reliable 2D plane underneath. The whole table speaks
+// one warm visual language — mahogany, brass, gold, amber — so the game
+// reads premium in a still, with the bright chrome-gold ball always
+// easy to find.
 // Motion follows Emil Kowalski's rules: ease-out entrances from
 // scale(0.95) never scale(0), springy bumper swells, a choreographed
 // jackpot fanfare, press states, transform/opacity only so the game
@@ -49,7 +54,7 @@ import {
 const entryRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-const GAME_NAME = 'Mahogany Royale';
+const GAME_NAME = 'Mahogany Royale — Midnight Gala';
 const COMPETITION = 'best-pinball-game-20261208-1600';
 
 // ---------------------------------------------------------------------------
