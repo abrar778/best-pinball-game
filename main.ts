@@ -1,3 +1,12 @@
+// Timber Jackpot v4 — the entrypoint for this make.fun pinball entry.
+// This file is the hand-in step, not the game itself: it gathers the
+// finished table (game/) and the four screenshots (screenshots/) and
+// asks the vendored make.fun library to write dossier.json, the summary
+// the judge reads. The table it ships is a 3D wood pinball table —
+// dark brown and brass, five bumpers, TIMBER lanes, SAW targets, a
+// multiball jackpot and a 90-second TIMBER RUSH challenge — with the
+// shooter lane curving around the top arch so the ball is never stuck
+// in a dead end after launch.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -18,6 +27,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
+
+// Identity of this entry, stamped on the build log so a local run shows
+// which game the dossier belongs to.
+const ENTRY_NAME = 'Timber Jackpot';
+const ENTRY_VERSION = 'v4';
+const ENTRY_TAG = `${ENTRY_NAME} ${ENTRY_VERSION}`;
+
+console.log(`[${ENTRY_TAG}] building dossier: copying game/ and screenshots/ to the output directory`);
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -43,6 +60,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log(`[${ENTRY_TAG}] dossier written: dossier.json is ready for the judge`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
